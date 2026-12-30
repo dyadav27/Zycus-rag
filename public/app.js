@@ -12,7 +12,8 @@ let r = JSON.parse(localStorage.getItem("review") || "null"),
   file,
   ai,
   config;
-const tabs = ["Overview", "Clause review", "Coverage & history"];
+let unmountLens;
+const tabs = ["Overview", "Clause review", "Coverage & history", "Contract Lens"];
 const tag = (s) =>
   '<small class="' + s.split(" ")[0] + '">' + esc(s) + "</small>";
 const button = (label, action, cls = "") =>
@@ -257,6 +258,8 @@ function processing() {
   );
 }
 function render() {
+  unmountLens?.();
+  unmountLens = null;
   if (!page) return intake();
   $("#mode").textContent = r.mode;
   const a = r.findings,
@@ -296,12 +299,23 @@ ${
           ([k, v]) => "<article>" + k + "<strong>" + v + "</strong></article>",
         )
         .join("")}</div>
-<article class="queue"><div class="flex"><h2>Negotiation queue</h2>${button("Review clauses →", "2")}</div><div class="row"><label>PROVISION</label><label>RESULT</label><label>PRIORITY</label><label>CONFIDENCE</label><label>DECISION</label></div>${rows}</article>`
+<article class="queue"><div class="flex"><h2>Negotiation queue</h2><div>${button("Explore in Contract Lens", "4", "primary")} ${button("Review clauses →", "2")}</div></div><div class="row"><label>PROVISION</label><label>RESULT</label><label>PRIORITY</label><label>CONFIDENCE</label><label>DECISION</label></div>${rows}</article>`
     : page === 2
       ? workspace(a)
-      : coverage(rules)
+      : page === 4 ? '<div id="lens"></div>' : coverage(rules)
 }
 <footer>Draft review only. Acceptance applies to the proposed edit. Contract approval and signature remain with authorised people.</footer>`;
+  const lens = $("#lens");
+  if (lens && window.mountLens) {
+    unmountLens = window.mountLens(lens, r, sourceSpans, (i) => {
+      // Use the same unsaved-edit guard as the review sidebar.
+      if (page === 2) return main.querySelector('[data-action="f' + i + '"]').click();
+      index = i;
+      page = 2;
+      render();
+      $("nav").scrollIntoView();
+    }, page === 2 ? index : undefined);
+  } else if (lens) lens.textContent = "Contract Lens is unavailable. Reload the page or open Clause review.";
   if (page === 2 && $("#draft"))
     $("#draft").oninput = () => {
       $("#diff").innerHTML = diff(a[index].quote, $("#draft").value);
@@ -423,6 +437,7 @@ function workspace(a) {
   const shown = highlightSource(sourceText, quotes, f.focus, match);
   return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
 }).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
+<div id="lens"></div>
 <label>PLAYBOOK · ${esc(f.policy?.source || "Outside playbook")}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
 <label>ASSESSMENT · ${esc(f.analysisProvider || r.mode)}</label><b>${esc(f.why)}</b><p>${esc(f.impact || f.policy?.impact || "An exclusion may limit recovery.")}</p>
 <div class="info"><span class="risk">Risk ${tag(f.risk)}</span> Priority ${tag(f.priority)} Confidence ${tag(f.confidence)}<p><b>Confidence</b> · ${esc(f.basis)}</p><p><b>Negotiation</b> · ${esc(f.rationale)} ${esc(f.negotiate)}</p></div>

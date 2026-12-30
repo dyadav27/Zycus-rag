@@ -1,0 +1,66 @@
+@import "tailwindcss" source(none);
+@source "./*.jsx";
+:host {
+  display: block;
+  font-family: system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+button {
+  cursor: pointer;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #087f78;
+  outline-offset: 2px;
+}
+button:hover {
+  color: #087f78;
+}
+button.lens-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 1px solid #cddde3;
+  border-radius: 7px;
+  background: white;
+  color: #175454;
+}
+button.lens-button:hover {
+  background: #eef9f6;
+}
+button.lens-button[aria-pressed="true"] {
+  background: #06645f;
+  color: white;
+  border-color: #06645f;
+}
+dialog::backdrop {
+  background: rgb(16 43 70 / 0.55);
+}
+dialog mark {
+  background: #ffe296;
+  color: #442800;
+  border-bottom: 2px solid #b77b00;
+}
+dialog button.bg-stone-900:hover {
+  color: white;
+  background: #06645f;
+}
+
+/* Tailwind property registrations do not cross shadow tree boundaries. */
+:host {
+  --tw-translate-x: 0px;
+  --tw-translate-z: 0px;
+  --tw-border-style: solid;
+}
+dialog .font-serif {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+dialog .font-serif mark {
+  padding: 1px 2px;
+  border-radius: 3px;
+}

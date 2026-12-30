@@ -15,6 +15,32 @@ An AI-assisted contract review application for procurement teams. It extracts ve
 
 Only accepted edits are applied to the TXT draft. A draft is not contract approval. Reviewer edits are not re-validated by AI, and escalation is a local decision record rather than a notification to counsel.
 
+## Contract Lens workspace
+
+After reviewing a document, select **Contract Lens**. Search clauses by wording,
+title or section. Use a clause's topic buttons to inspect separate findings in
+the same passage. In **Findings**, open **Inspect Source** to check an excerpt
+and **View in full document** to locate it in extracted text. Follow a review
+link to edit, accept, reject or escalate using the existing decision workflow.
+
+[Workspace preview](docs/contract-lens-workspace.png) · [Liability evidence preview](docs/contract-lens-evidence.png)
+
+The workspace adapts ClauseExplorer, FindingsView and EvidenceViewerModal from
+[AR Singh's Contract Lens](https://github.com/arsinghin/contract-lens/tree/cd20981f080a43f4545eb8e9c05224a30ed67ddb/components)
+under its [MIT license](lens/LICENSE). It reuses the current review response
+and does not send additional AI requests. Offsets are zero-based UTF-16 positions
+in the original extracted string, with an exclusive end. A section without a
+unique verified phrase is shown as context. PDF page labels refer to extracted
+pages. DOCX and TXT do not claim physical page numbers.
+
+Node 24 and npm are required. Running `npm ci` builds the browser assets
+automatically, including with `--omit=dev`. After editing `lens/`, run
+`npm run build:lens`. To test the workspace, run `node upload-smoke.js`
+with the fixture dependencies below. With a separate server on port 4317,
+`node smoke.js` tests local decisions and exports. The optional
+`node live-smoke.js` sends the sample agreement to the configured provider
+and requires live Groq access. It fails on local fallback.
+
 ## Review workflow
 
 ```mermaid

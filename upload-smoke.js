@@ -17,9 +17,11 @@ const server = require("./server");
     ]);
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     browser = await chromium.launch({ channel: "chrome", headless: true });
+    const errors = [];
     for (const ext of ["docx", "pdf", "txt"]) {
       const page = await browser.newPage();
       page.setDefaultTimeout(8000);
+      page.on("pageerror", (error) => errors.push(error.message));
       await page.goto("http://127.0.0.1:" + server.address().port);
       await page.selectOption("#provider", "demo");
       const name = "contract." + ext;
@@ -55,6 +57,16 @@ const server = require("./server");
         ]);
         if (f.quote) assert.ok(source.text.includes(f.quote));
       }
+      await page.click('nav [data-action="4"]');
+      const lens = page.locator("#lens");
+      await lens
+        .getByPlaceholder("Search text, title or section")
+        .fill("invoiced amounts");
+      await lens.getByText("View Evidence").click();
+      assert.equal(await lens.locator("dialog mark").textContent(), "15 days");
+      await page.keyboard.press("Escape");
+      await lens.locator("dialog").waitFor({ state: "detached" });
+      await page.click('nav [data-action="1"]');
       const payment = result.findings.find((f) => f.id === "payment");
       assert.equal(payment.status, "Deviation");
       // Simulate model evidence with line wrapping different from the parser text.
@@ -114,16 +126,74 @@ const server = require("./server");
     }
     const page = await browser.newPage();
     page.setDefaultTimeout(8000);
+    page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.selectOption("#provider", "demo");
     await page.setInputFiles("input[type=file]", "test/liability.txt");
     await page.fill("#vendor", "Example");
     await page.click('[data-action="analyse"]');
-    await page
-      .locator(".row")
-      .filter({ hasText: "Liability cap" })
-      .first()
+    await page.getByText("Explore in Contract Lens").click();
+    const lens = page.locator("#lens");
+    await lens.getByRole("button", { name: "Deviation", exact: true }).click();
+    await lens
+      .getByRole("button", { name: "Liability cap", exact: true })
       .click();
+    assert.equal(
+      await lens.locator("dialog mark").textContent(),
+      "eighteen (18) months",
+    );
+    await page.keyboard.press("Escape");
+    await lens
+      .getByRole("button", { name: "Consequential damages", exact: true })
+      .click();
+    assert.doesNotMatch(await lens.locator("dialog mark").textContent(), /18/);
+    await page.keyboard.press("Escape");
+    await lens.getByRole("button", { name: /Findings \(/ }).click();
+    await lens
+      .getByText("eighteen (18) months", { exact: false })
+      .first()
+      .waitFor();
+    await lens
+      .locator('[data-finding="cap"]')
+      .getByText("Inspect Source")
+      .click();
+    assert.equal(
+      await lens.locator("dialog mark").textContent(),
+      "eighteen (18) months",
+    );
+    await lens.getByText("View in full document").click();
+    await lens.getByText("Show excerpt").waitFor();
+    assert.equal(
+      await lens.locator("dialog mark").textContent(),
+      "eighteen (18) months",
+    );
+    assert.ok(
+      (
+        await lens
+          .locator("dialog mark")
+          .evaluate((el) => el.parentElement.textContent)
+      ).startsWith("3. Payment"),
+    );
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.ok(
+        await lens
+          .locator("dialog")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+    }
+    await lens.getByText("Review Liability cap", { exact: false }).click();
+    await page.getByText("Inspect §9 in Contract Lens").click();
+    assert.equal(
+      await lens.locator("dialog mark").textContent(),
+      "eighteen (18) months",
+    );
+    await page.keyboard.press("Escape");
     const original = await page.evaluate(
       () => JSON.parse(localStorage.review).text,
     );
@@ -144,6 +214,7 @@ const server = require("./server");
         original.replace("eighteen (18) months", "twelve (12) months"),
       ),
     );
+    assert.deepEqual(errors, []);
     console.log("§9 duration highlight and single-change export passed");
   } finally {
     await browser?.close();

@@ -37,6 +37,9 @@ const serve = http.createServer(async (req, res) => {
   }
   const files = {
     "/": ["public/index.html", "text/html"],
+    "/lens.js": ["public/lens.js", "text/javascript"],
+    "/lens.css": ["public/lens.css", "text/css"],
+    "/lens-license.txt": ["lens/LICENSE", "text/plain"],
     "/app.js": ["public/app.js", "text/javascript"],
     "/style.css": ["public/style.css", "text/css"],
     "/sample.txt": ["data/sample.txt", "text/plain"],

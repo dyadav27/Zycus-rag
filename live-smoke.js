@@ -7,7 +7,8 @@ const assert = require("node:assert/strict");
     await page.goto("http://127.0.0.1:4317");
     await page.waitForSelector("#provider");
     assert.equal(await page.inputValue("#provider"), "groq");
-    await page.click("[data-action=sample]");
+    await page.setInputFiles("input[type=file]", "data/sample.txt");
+    await page.fill("#vendor", "Northwind");
     await page.waitForFunction(() => document.querySelector("#name").value);
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/review"), {
@@ -15,27 +16,25 @@ const assert = require("node:assert/strict");
       }),
       page.click("[data-action=analyse]"),
     ]);
-    const result = await res.json();
-    console.log(
-      JSON.stringify({
-        code: result.code,
-        retryAfter: result.retryAfter,
-        requests: result.stages
-          ?.flatMap((s) => s.requests || [])
-          .map(({ requestId, ...rest }) => rest),
-      }),
-    );
-    assert.ok(res.ok(), result.error);
+    assert.ok(res.ok(), "Review returned HTTP " + res.status());
+    await page.waitForSelector(".queue");
+    const result = await page.evaluate(() => JSON.parse(localStorage.review));
+    console.log(result.stages.map((s) => [s.stage, s.state]));
     assert.ok(!result.localFallback, "AI unavailable for at least one stage");
     await page.waitForSelector(".queue");
     assert.match(await page.innerText("#mode"), /GroqCloud/);
-    console.log(
-      result.stages,
-      result.findings.map((f) => [
-        f.id,
-        f.status,
-        f.draftIssue || (f.edit ? "validated" : f.blocked ? f.why : "withheld"),
-      ]),
+    await page.click('nav [data-action="4"]');
+    await page
+      .locator("#lens")
+      .getByRole("button", { name: /Findings/ })
+      .click();
+    await page
+      .locator('[data-finding="payment"]')
+      .getByText("Inspect Source")
+      .click();
+    assert.equal(
+      await page.locator("#lens dialog mark").textContent(),
+      "15 days",
     );
     assert.deepEqual(
       [...new Set(result.stages.map((s) => s.stage))],

@@ -17,15 +17,16 @@ const { chromium } = require("playwright-core"),
     await p.goto("http://127.0.0.1:4317");
     const click = (k) => p.locator('[data-action="' + k + '"]').click();
     await p.selectOption("#provider", "demo");
-    await click("sample");
+    await p.setInputFiles("input[type=file]", "data/sample.txt");
+    await p.fill("#vendor", "Northwind");
     await p.waitForFunction(() => document.querySelector("#vendor").value);
     await click("analyse");
     await p.waitForSelector(".queue");
     await checkWidth();
-    await p.screenshot({ path: "docs/overview.png", fullPage: true });
+    if (process.env.UPDATE_SCREENSHOTS === "1") await p.screenshot({ path: "docs/overview.png", fullPage: true });
     await click("f5");
     await checkWidth();
-    await p.screenshot({ path: "docs/review.png", fullPage: true });
+    if (process.env.UPDATE_SCREENSHOTS === "1") await p.screenshot({ path: "docs/review.png", fullPage: true });
     await p.fill("#comment", "Confirmed notice period");
     await p.fill(
       "#draft",
@@ -41,7 +42,7 @@ const { chromium } = require("playwright-core"),
     await click("save");
     await click("3");
     assert.match(await p.innerText("main"), /Confirm jurisdiction/);
-    assert.match(await p.innerText("main"), /Policy interpretation conflict/);
+    assert.match(await p.locator(".rule").filter({hasText:"Liability cap"}).innerText(), /Compliant/);
     await checkWidth();
     await p.reload();
     const [download] = await Promise.all([
