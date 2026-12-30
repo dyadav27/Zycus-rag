@@ -317,6 +317,17 @@ async function review(
         f,
         "Multiple matches or extraction disagreement. Verify the source.",
       );
+    if (
+      id === "termination" &&
+      hits.some(
+        (c) =>
+          !topics[id][1].test(c.text) && !exampleMatches(id, c.text).length,
+      )
+    )
+      hold(
+        f,
+        "Possible discretionary termination right. Confirm the trigger, parties and notice period before editing.",
+      );
     f.pages = all.flatMap((c) => c.pages);
     if (f.pages.some((p) => p.uncertain)) {
       f.ocrHold = true;

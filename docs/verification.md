@@ -1,6 +1,24 @@
 # Workbench verification
 
-## Current results
+## Release checks
+
+The local run passed 71 Node tests with OCR and 57 Python tests. Chrome
+verified the PDF OCR case, clause navigation, formatting, reassessment and
+report download. The live Groq workflow entered cooldown during extraction.
+The fallback supplied an exact source span and a 30-day payment suggestion.
+Live generation remains unverified on this release.
+
+Run `node live-smoke.js` against port 4317 to require live completion.
+Use `node live-smoke.js --allow-fallback` to also accept a verified local
+result when the provider reports a limit. The strict command exits with an
+error on fallback. Both commands use only the fictional Northwind document.
+
+The [benchmark](../README.md#exploratory-benchmark) measures document-level
+topic detection. It excludes 145 long contracts and uses data that informed
+development. The new search cues added 14 correct termination detections to
+the earlier 54, with six false positives in each run.
+
+## Earlier release results
 
 - PASS. 38 Node tests with TEST_OCR=1 and 41 Python tests, including 12 mocked Gemini cases. See [full results](tests.txt).
 - PASS. Chrome verified the deterministic workflow, mixed PDF, reviewer history, accepted-only draft and JSON downloads. The final browser check recorded no console errors. Overview, review and history fit at 390, 1280 and 1440 pixels. A phone-sized TXT check timed out while the live review ran and passed on its own. The server accepts one review at a time.

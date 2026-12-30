@@ -1,5 +1,36 @@
 # ChromaDB RAG architecture
 
+```mermaid
+flowchart TD
+  A[DOCX, PDF or TXT] --> B[Parse sections and retain source offsets]
+  B --> C[Playbook and example search]
+  B --> D[Per-upload Chroma index in AI mode]
+  D --> E[Semantic and BM25 ranking]
+  E --> F[Candidate references]
+  C --> F
+  F --> G[AI extraction and assessment]
+  G --> H[Validate source and proposed change]
+  G -->|Quota exhausted| I[Local assessment]
+  C -->|Demo mode| I
+  I --> H
+  H --> J[Review with citations]
+  J --> K[Proposed Word revisions]
+  J -->|Accepted edits| L[Working draft and reassessment]
+```
+
+```mermaid
+flowchart LR
+  A[Source clause] --> B{Unique and reliable evidence?}
+  B -->|No| C[Hold for review]
+  B -->|Yes| D{Supported playbook edit?}
+  D -->|No| C
+  D -->|Yes| E[Show original and replacement]
+  E --> F{Reviewer decision}
+  F -->|Accept| G[Recheck local rules]
+  F -->|Reject or escalate| H[Keep original]
+```
+
+
 ```text
 Uploaded contract
       |

@@ -339,7 +339,25 @@ Run `node --test`, `python -m unittest discover -s tests` and
 Set `TEST_OCR=1` with Tesseract installed for the OCR fixtures.
 
 
+## Submission guide
+
+Open [the demo](docs/demo.html) locally with the docs folder intact. Use the
+arrow keys to advance. See [architecture](docs/rag-architecture.md) and
+[verification](docs/verification.md) for the implementation and limits.
+
+Upload [Harbor](Test-contracts/Harbor.txt) in demo mode. Section 1 needs review
+because it allows cancellation but supplies no notice period. Section 3 should
+change fifteen (15) to thirty (30) days. The two-day support deadline and the
+default condition in section 4 must stay outside those findings.
+
 ## Clause example library
+
+The library includes [48 termination search phrases](data/review-cues.json)
+based on wording encountered during CUAD evaluation. A match from these phrases
+alone triggers manual review and cannot authorize a replacement. These search
+phrases complement the duration examples below. No CUAD agreement enters the
+uploaded contract's index.
+
 
 [54 parameterized examples](data/clause-patterns.json) cover payment (16),
 termination (16), renewal (12) and fee caps (10). The examples prioritize
@@ -372,14 +390,14 @@ not blind estimates of live AI quality or legal correctness.
 | --- | ---: | ---: | ---: |
 | Governing law | 97.9% | 93.9% | 274 / 277 |
 | Cap on liability | 75.3% | 79.7% | 106 / 122 |
-| Termination for convenience | 90.0% | 48.6% | 52 / 54 |
+| Termination for convenience | 91.9% | 61.3% | 66 / 68 |
 | Renewal term | 66.7% | 77.7% | 86 / 94 |
 
 Presence means a topic was found somewhere in a document with that annotation.
 Span containment ignores case and whitespace and can count a long section.
 It does not measure highlight boundaries. Of the eligible documents, 136
 had a section longer than 5,000 characters. Termination recall rose from
-51/111 to 54/111 with six false positives in both runs. Review missing
+54/111 to 68/111 with six false positives in both runs. Review missing
 termination findings and renewal matches manually.
 
 Run `npm run build:lens` followed by `node features-smoke.js` for browser

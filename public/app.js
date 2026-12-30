@@ -87,7 +87,7 @@ async function analyse() {
     throw Error("Choose a valid agreement and fill both names.");
   const mode=$("#provider").value;
   const fingerprint = crypto.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()))).join("-") : null;
-  const cacheKey = fingerprint && JSON.stringify([fingerprint,file.name,mode,thresholds,config.model,"review-v3"]);
+  const cacheKey = fingerprint && JSON.stringify([fingerprint,file.name,mode,thresholds,config.model,"review-v4"]);
   if(cacheKey && r?.cacheKey===cacheKey && !$("#fresh").checked && !r.localFallback) {
     save({...r,name,vendor,reused:true});
     originalFile=file;

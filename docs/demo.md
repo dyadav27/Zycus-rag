@@ -5,54 +5,54 @@ paginate: true
 
 # Contract Intelligence & Redlining Workbench
 
-Procurement managers need to know which vendor terms to negotiate and which questions need counsel.
-
-The workbench links each proposed edit to a contract passage and a playbook rule. Reviewers decide what enters the draft.
+A procurement review of vendor terms against the Zycus Track B playbook
 
 ---
 
-# How a clause becomes a suggestion
+# Which payment term needs attention?
 
-The parser uses OCR only for weak PDF pages. It flags uncertain text and ranks candidate clauses locally.
+![bg right:42% contain](split-review.png)
 
-The active provider selects evidence, compares rules and drafts edits. Python verifies each result before a reviewer acts.
+Orchard Cloud asks for payment within 20 days. The buyer’s custom playbook requires at least 45 days.
 
-GPT-OSS-120B and its 20B backup share a local budget. A rate limit pauses the review without switching models.
-
----
-
-# Five terms need negotiation
-
-![bg right:62% contain](overview.png)
-
-The sample has five deviations and two unresolved rules. The damages exclusion falls outside the playbook. The screenshot shows deterministic demo mode.
+The reviewer can propose 45 days or negotiate 60. The highlight identifies the deadline and leaves the invoice amount untouched.
 
 ---
 
-# Two decisions share one clause
+# What supports a proposed edit?
 
-![bg right:58% contain](review.png)
+The parser keeps section references and page information when it reads a contract. In AI mode, keyword and semantic search rank passages from that upload.
 
-The reviewer can change termination notice from 7 to 30 days while leaving the 10-day renewal term open for negotiation.
+The workbench checks the quoted wording against the original. A conflicting deadline or uncertain scan sends the finding to a reviewer.
 
-Only accepted edits enter the working draft.
-
----
-
-# What happens when AI fails?
-
-Groq runs first. Gemini can retry the affected batch without repeating successful work.
-
-If both services are unavailable, reviewers see which results came from deterministic rules.
-
-Python checks references, evidence and scope. Unsafe edits stay out of the draft.
+During an AI rate limit, local rules can still flag supported changes. The review records which stages used that fallback.
 
 ---
 
-# When the reviewer needs counsel
+# One contract, two different decisions
 
-Three months fits a 12-month ceiling. The sample guidance describes a floor instead. The workbench withholds the edit until counsel confirms the policy.
+In the Harbor agreement, section 1 lets the subscriber cancel at any time. It gives no notice period. The reviewer must confirm what the parties intend.
 
-Net 15 is clear enough to suggest Net 30 and still requires escalation.
+Section 3 gives the buyer fifteen (15) days to pay. The standard playbook supports a change to thirty (30) days.
 
-The reviewer leaves with a draft and a decision history. Contract approval stays with people.
+The two-day support deadline in section 2 stays unchanged.
+
+---
+
+# Termination search found 14 more agreements
+
+The local rules found 68 of 111 agreements with a termination for convenience clause, up from 54. Both runs produced six false positives.
+
+The expanded search still missed 43 agreements. Reviewers should check the original before concluding that a right is absent.
+
+The exploratory CUAD evaluation covered 365 contracts. The length limit excluded 145 others. The examples informed development.
+
+---
+
+# Which changes enter the working draft?
+
+Word shows pending proposals and accepted edits as tracked changes. The text draft includes only the edits the reviewer accepts.
+
+Reassess checks those edits against the same local rules. The decision history records what the reviewer changed or escalated.
+
+The reviewer still needs to resolve open questions before approval.

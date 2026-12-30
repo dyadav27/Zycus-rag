@@ -1,4 +1,5 @@
 const { exampleMatches, assessExample } = require("./examples");
+const { reviewCue } = require("./review-cues");
 const rules = require("../data/rules.json");
 const topics = {
   data: [
@@ -47,7 +48,10 @@ function retrieve(id) {
 }
 function locate(parts, id) {
   return parts.filter(
-    (c) => topics[id][1].test(c.text) || exampleMatches(id, c.text).length,
+    (c) =>
+      topics[id][1].test(c.text) ||
+      exampleMatches(id, c.text).length ||
+      reviewCue(id, c.text),
   );
 }
 const drafts = {
