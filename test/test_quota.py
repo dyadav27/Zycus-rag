@@ -144,3 +144,13 @@ class Quota(unittest.TestCase):
         with self.assertRaisesRegex(p.Failure, "oversize"):
             p.request(api, job, p.MODELS[0], budget=b)
         api.chat.completions.with_raw_response.create.assert_not_called()
+
+    def test_oversize_falls_back_without_sending(self):
+        api = MagicMock()
+        budget = Budget()
+        budget.limit = 10
+        with patch.object(p, "client", return_value=api):
+            result = p.run(dict(job, allowFallback=True), budget)
+        self.assertTrue(result["rows"]["payment"]["local"])
+        self.assertEqual(result["fallback"], "oversize")
+        api.chat.completions.with_raw_response.create.assert_not_called()

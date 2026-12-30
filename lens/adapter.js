@@ -6,7 +6,8 @@ function citation(review, clause, finding, id, links, locate) {
     offset >= 0 &&
     Boolean(context) &&
     review.text.slice(offset, offset + context.length) === context;
-  const focus = finding?.focus;
+  const term=finding?.inconsistent?.find(t=>t.ref===ref);
+  const focus = term ? {...term,start:offset+term.start,end:offset+term.start+term.text.length} : finding?.focus;
   let range;
   if (
     verified &&

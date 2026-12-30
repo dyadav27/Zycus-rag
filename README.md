@@ -23,12 +23,38 @@ instructions for the cap, the report records the conflict and withholds that
 edit. A standalone agreement uses the written playbook ceiling. A vendor-defined
 forum requires human review. The app does not insert a jurisdiction on its own.
 
-**Word redlines** downloads reconstructed agreement text with native Word
-insertions and deletions. It includes pending proposals and accepted edits,
-including saved reviewer wording. Rejected, escalated and blocked edits are
-excluded. A recommendation to escalate is distinct from the reviewer action
-to escalate. Verify formatting and references against the original. The export
-does not preserve original tables, headers, signatures or page breaks.
+**Word redlines** includes pending proposals and accepted edits as native Word
+insertions and deletions. Rejected, escalated and blocked proposals are excluded.
+For a standalone DOCX, keep the original upload open in the same session.
+The exporter maps edits to unique text in the original Word document and
+preserves surrounding formatting. Check the result in Word. If mapping fails,
+the app offers a reconstructed export. PDFs, TXT, sample packs and restored
+reviews without the original file use reconstructed agreement text, which
+can lose tables, headers and page breaks. Re-upload the original to restore
+access to its formatting.
+
+## Reviewing a contract
+
+![Clause and source side by side](docs/split-review.png)
+
+- Clause review scrolls to the evidence. Different measured deadlines across
+  sections trigger a hold so a reviewer can check scope and precedence.
+- The score is a sorting aid. Impact contributes up to 4 points, deviation 3,
+  uncertainty 2 and escalation 1. It is not a probability.
+- Upload a [JSON playbook](public/playbook.json) to override minimum payment,
+  termination or renewal days (1–365) or maximum liability months (1–99).
+  Omit a key to keep its default. Custom topics use local checks.
+- For eligible time limits, compare the policy edit with an illustrative
+  alternative (15 more days or half the liability ceiling). Each suggestion
+  must pass the local rule. Confirm commercial suitability before accepting.
+- Reassess runs local checks on the original and on accepted edits only.
+  Ask returns source excerpts and links to findings using local search.
+  Check citations for scope, especially when a question contains multiple topics.
+- Export the executive HTML summary for printing. The last saved review can
+  be reused when file content, name, provider, model, playbook and cache
+  version match. Force fresh analysis to bypass reuse. Clear data removes the saved review.
+- On a provider cooldown, remaining stages can use local rules. Oversized
+  batches fall back locally when enabled. This does not raise provider limits.
 
 For a second example, upload one of the fictional [Orchard Cloud test contracts](Test-contracts/)
 and compare the results with the [answer key](Test-contracts/Answer-key.txt).
@@ -311,3 +337,32 @@ Only PDF supplies physical page numbers.
 Run `node --test`, `python -m unittest discover -s tests` and
 `python -m unittest discover -s test` for the remaining suites.
 Set `TEST_OCR=1` with Tesseract installed for the OCR fixtures.
+
+
+## Exploratory benchmark
+
+Download [CUAD v1](https://huggingface.co/datasets/theatticusproject/cuad)
+and run `node evaluate-cuad.js path/to/CUAD_v1.json`. Add `development` or
+`validation` to select the first 357 or remaining 153 records. The full run
+processed 365 agreements and skipped 145 over the 60,000-character limit.
+Both splits informed development. These are exploratory local rule results,
+not blind estimates of live AI quality or legal correctness.
+
+| CUAD topic | Precision | Recall | Detected positives containing a complete annotated span |
+| --- | ---: | ---: | ---: |
+| Governing law | 97.9% | 93.9% | 274 / 277 |
+| Cap on liability | 75.3% | 79.7% | 106 / 122 |
+| Termination for convenience | 89.5% | 45.9% | 49 / 51 |
+| Renewal term | 66.7% | 77.7% | 86 / 94 |
+
+Presence means a topic was found somewhere in a document with that annotation.
+Span containment ignores case and whitespace and can count a long section.
+It does not measure highlight boundaries. Of the eligible documents, 136
+had a section longer than 5,000 characters. Termination recall rose from
+33/111 to 51/111, with false positives rising from 3 to 6. Review missing
+termination findings and renewal matches manually.
+
+Run `npm run build:lens` followed by `node features-smoke.js` for browser
+checks covering formatted DOCX export, playbook changes, reassessment, Q&A,
+summary, cache reuse and mobile layout. Run `node upload-smoke.js` separately
+for DOCX, PDF and TXT evidence, retrieval and redlines.

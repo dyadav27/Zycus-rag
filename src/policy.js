@@ -17,22 +17,22 @@ const topics = {
   ],
   law: [
     "Governing law",
-    /governed by|governing law|choice of law|exclusive jurisdiction|laws of .{0,55}(?:govern|apply)|construed in accordance with/is,
+    /governed\s+by|governing\s+law|choice\s+of\s+law|exclusive\s+jurisdiction|laws\s+of\s+[^.]{0,55}(?:govern|apply)|(?:governed|construed|interpreted)[^.]{0,80}\blaws?\s+of\b|construed\s+in\s+accordance\s+with/i,
     "High",
   ],
   payment: [
     "Payment terms",
-    /\b(?:payment terms|(?<!paid\sor\s)payable|pay\b(?!\s+(?:damages|a penalty))|net\s*\d|payment\s+(?:is|shall|due|must|within))|(?:invoice\w*|amounts due).{0,80}(?:due|settle|remit|paid|within)|(?:settle|remit|paid).{0,50}invoices?/is,
+    /\b(?:payment terms|(?<!paid\sor\s)payable|pay\b(?!\s+(?:damages|a penalty))|net[\s-]*\d|payment\s+(?:is|shall|due|must|within))|(?:invoice\w*|amounts due).{0,80}(?:due|settle|remit|paid|within)|(?:settle|remit|paid).{0,50}invoices?/is,
     "Moderate",
   ],
   termination: [
     "Termination for convenience",
-    /(?:terminat\w*|cancel|end this agreement).{0,80}(?:convenience|without cause|at will|without (?:giving )?reason)/is,
+    /(?:terminat\w*|cancel|end\s+this\s+agreement)[^.;]{0,80}(?:convenience|without\s+cause|at\s+will|without\s+(?:giving\s+)?reason)|(?:may|right\s+to)\s+(?:at\s+any\s+time\s+)?terminate\s+(?:this\s+agreement\s+)?(?:at\s+any\s+time|for\s+any\s+reason)(?![^.;]{0,130}\b(?:if|breach|default|cause|failure|insolvency|in\s+the\s+event)\b)|\beither\s+party\s+may\s+terminate\s+this\s+agreement\s+(?:upon|on|with|by)\s+(?![^.;]{0,150}\b(?:if|breach|default|failure|insolvency)\b)[^.;]{0,42}days?['’]?\s+(?:prior\s+)?written\s+notice/i,
     "Moderate",
   ],
   renewal: [
     "Auto-renewal",
-    /\brenew\w*|auto[- ]?renew|automatically (?:extend|continue)|rolls? over/is,
+    /\brenew\w*|auto[- ]?renew|automatically (?:extend|continue)|rolls? over/i,
     "Moderate",
   ],
   damages: [
@@ -88,7 +88,9 @@ function assess(id, s, policy) {
     const periods = [
       ...s.matchAll(/(?:\(\s*(\d+)\s*\)|\b(\d+))(\s+months?\b)/gi),
     ].filter((m) =>
-      /\b(?:fees|payments)[^.]{0,100}$/i.test(s.slice(Math.max(0, m.index - 110), m.index)),
+      /\b(?:fees|payments)[^.]{0,100}$/i.test(
+        s.slice(Math.max(0, m.index - 110), m.index),
+      ),
     );
     if (periods.length !== 1)
       return unclear(
@@ -141,6 +143,18 @@ function assess(id, s, policy) {
         ? "Vendor headquarters determines the forum. Confirm the actual jurisdiction and neutrality with counsel."
         : "Counsel must confirm neutrality or favorability. No approved list supplied.",
     );
+  if (
+    id === "data" &&
+    s
+      .replace(/\s+/g, " ")
+      .includes(
+        drafts.data.slice(0, -1) + ", while insights and derivative works",
+      ) &&
+    /Vendor may use such data/i.test(s)
+  )
+    return unclear(
+      "Ownership was revised. The separate product-improvement permission still requires review.",
+    );
   if (id in drafts) {
     const match =
       id === "data"
@@ -174,7 +188,9 @@ function assess(id, s, policy) {
       );
     if (
       (id === "indemnity" &&
-        /each\s+party\s+shall\s+indemnify\s+the\s+other/i.test(s) &&
+        /each\s+party\s+shall\s+indemnify(?:,\s*defend,\s*and\s+hold\s+harmless)?\s+the\s+other/i.test(
+          s,
+        ) &&
         !/\b(no|except|unless)\b/i.test(s)) ||
       (id === "data" && s.replace(/\s+/g, " ").includes(drafts.data))
     )
@@ -182,13 +198,20 @@ function assess(id, s, policy) {
     return unclear("Confirm the parties, scope and exceptions.");
   }
   const pattern = {
-    payment: /(?:within\s+(\d+)\s+days|net\s*(\d+))/gi,
+    payment: /(?:within\s+(\d+)\s+(?:calendar\s+)?days|net[\s-]*(\d+))/gi,
     termination:
-      /terminat\w*\s+for convenience\s+(?:upon|with)\s+(\d+)\s+days?['’]?\s+written notice/gi,
+      /(?:terminate|end|cancel)\s+(?:this\s+agreement\s+)?(?:for\s+convenience|without\s+cause|at\s+will|for\s+any\s+reason)\s+(?:upon|with|on|by)\s+(?:giving\s+)?(\d+)\s+days?['’]?\s+(?:prior\s+)?written\s+notice/gi,
     renewal:
       /(?:non-renewal|renewal notice|notice)[^.]{0,35}?(\d+)\s+days?(?=\s+(?:prior|before))/gi,
   }[id];
-  const matches = [...s.matchAll(pattern)];
+  const matches = [...s.matchAll(pattern)].filter((m) => {
+    if (id !== "payment") return true;
+    const sentence = s.slice(
+      s.lastIndexOf(".", m.index) + 1,
+      m.index + m[0].length,
+    );
+    return topics.payment[1].test(sentence) || /^\s*within\b/i.test(sentence);
+  });
   if (
     matches.length !== 1 ||
     /\b(?:except|unless otherwise|business days|notwithstanding)\b/i.test(s)
@@ -217,7 +240,7 @@ function assess(id, s, policy) {
     min +
     "-day minimum." +
     (gap ? " Penalty-free cancellation is unconfirmed." : "");
-  const duration = m[0].match(/\d+\s+days?\b|\bnet\s*\d+/i);
+  const duration = m[0].match(/\d+\s+(?:calendar\s+)?days?\b|\bnet[\s-]*\d+/i);
   if (!duration) return unclear("Verify the exact notice or payment period.");
   const focus = {
     start: m.index + duration.index,

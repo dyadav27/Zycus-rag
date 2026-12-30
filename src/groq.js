@@ -41,9 +41,27 @@ function call(job) {
 function session(invoke = call) {
   const trace = [];
   const { assess } = require("./policy");
+  let offlineUntil = 0;
   async function stage(name, task, input, ids, fields, retry = false) {
     try {
+      // Do not repeatedly invoke unavailable providers during one review.
+      if (offlineUntil > Date.now()) {
+        trace.push({
+          stage: name,
+          state: "Local fallback",
+          fallback: "Provider cooldown",
+          retryAfter: Math.ceil((offlineUntil - Date.now()) / 1000),
+          model: "Deterministic",
+          requests: [],
+          passed: 0,
+          total: ids.length,
+        });
+        return Object.fromEntries(
+          ids.map((id) => [id, { local: true, provider: "Deterministic" }]),
+        );
+      }
       const {
+        retryAfter,
         rows,
         model,
         format,
@@ -59,11 +77,14 @@ function session(invoke = call) {
         fields,
         retry,
       });
+      if (retryAfter && ids.every((id) => sources[id] === "Deterministic"))
+        offlineUntil = Date.now() + retryAfter * 1000;
       const passed = Object.values(rows).filter(
         (row) => row && !row.issue && (name !== "extraction" || row.quote),
       ).length;
       trace.push({
         stage: name,
+        retryAfter,
         state: Object.values(sources).includes("Deterministic")
           ? "Local fallback"
           : "Completed",
@@ -150,29 +171,30 @@ function session(invoke = call) {
       policy: f.policy,
       context: "",
     }));
-    const analyse = (ids, retry = false) => stage(
-      "analysis",
-      "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based numeric string (0, 1, ...) of the decisive passage, never the text. Explain why, business impact, confidence basis and negotiation step concisely. Use numbers only from this topic's passages and rule. Compare invoice deadlines to the payment minimum, independently of late interest. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
-      input,
-      ids,
-      [
-        "ref",
-        "status",
-        "passage",
-        "why",
-        "impact",
-        "confidence",
-        "basis",
-        "risk",
-        "negotiate",
-        "human",
-        "propose",
-      ],
-      retry,
-    );
+    const analyse = (ids, retry = false) =>
+      stage(
+        "analysis",
+        "Independently assess each topic against only its supplied policy. Null policy means no rule. Copy ref and return passage as the zero-based numeric string (0, 1, ...) of the decisive passage, never the text. Explain why, business impact, confidence basis and negotiation step concisely. Use numbers only from this topic's passages and rule. Compare invoice deadlines to the payment minimum, independently of late interest. For timing select the passage containing the actual period. human=yes means route to a reviewer. propose=yes means a concrete draft is possible for a confirmed Deviation, including when human review is required. Otherwise propose=no. Assess risk separately. Do not infer penalties from silence, invent a forum, or extend ownership rules to reuse or derivative rights. Distinguish uncertainty from explicit deviations. A conflict between authorities requires clarification.",
+        input,
+        ids,
+        [
+          "ref",
+          "status",
+          "passage",
+          "why",
+          "impact",
+          "confidence",
+          "basis",
+          "risk",
+          "negotiate",
+          "human",
+          "propose",
+        ],
+        retry,
+      );
     const rows = await analyse(Object.keys(input));
-    const invalid = Object.keys(input).filter(id =>
-      rows[id]?.issue && !["cap","law"].includes(id)
+    const invalid = Object.keys(input).filter(
+      (id) => rows[id]?.issue && !["cap", "law"].includes(id),
     );
     if (invalid.length) {
       const corrections = await analyse(invalid, true);

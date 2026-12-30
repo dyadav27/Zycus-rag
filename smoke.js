@@ -87,8 +87,8 @@ const { chromium } = require("playwright-core"),
       assert.match(details, /1 digital · 1 OCR/);
       assert.match(details, /Tesseract|PaddleOCR/);
       await click("f4");
-      assert.match(await p.innerText("article"), /p. 2 (Tesseract|PaddleOCR)/);
-      assert.match(await p.innerText("blockquote"), /15 days/);
+      assert.match(await p.innerText("#current-clause .source-match-meta"), /p\. 2 (Tesseract|PaddleOCR)/i);
+      assert.equal(await p.innerText("#current-clause mark"), "15 days");
       console.log("Mixed PDF browser check passed");
     }
     assert.deepEqual(errors, []);

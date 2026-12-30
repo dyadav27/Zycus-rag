@@ -37,6 +37,7 @@ const serve = http.createServer(async (req, res) => {
   }
   const files = {
     "/": ["public/index.html", "text/html"],
+    "/playbook.json": ["public/playbook.json", "text/plain"],
     "/lens.js": ["public/lens.js", "text/javascript"],
     "/lens.css": ["public/lens.css", "text/css"],
     "/lens-license.txt": ["lens/LICENSE", "text/plain"],
@@ -96,7 +97,7 @@ const serve = http.createServer(async (req, res) => {
       chunks.push(chunk);
     }
     const documentName = decodeURIComponent(req.headers["x-document"]);
-    const { text, pages, capConflict } = await document(
+    const { text, pages, capConflict, isPack } = await document(
       documentName,
       Buffer.concat(chunks),
     );
@@ -109,6 +110,13 @@ const serve = http.createServer(async (req, res) => {
       (mode === "openai" && !process.env.OPENAI_API_KEY)
     )
       return send(400, { error: "Select an available analysis mode." });
+    let thresholds;
+    try {
+      thresholds=JSON.parse(req.headers["x-playbook"] || "{}");
+      require("./src/positions").playbook(thresholds);
+    } catch {
+      return send(400,{error:"Invalid playbook. Check the numeric thresholds against the template."});
+    }
     const result = await review(
       text,
       mode === "groq"
@@ -118,9 +126,9 @@ const serve = http.createServer(async (req, res) => {
           : null,
       pages,
       documentName,
-      { capConflict },
+      { capConflict, thresholds },
     );
-    send(200, { ...result, text });
+    send(200, { ...result, text, isPack });
   } catch (e) {
     if (e.code === "OCR_FAILED")
       return send(422, { code: "OCR_FAILED", error: "We could not read the scanned pages. Upload a searchable PDF or DOCX." });

@@ -481,8 +481,16 @@ def run(job, budget=None):
             result = request(api, job, model, budget=budget, ids=ids)
         except Failure as first:
             reason = str(first)
+            if first.retry:
+                output["retryAfter"] = max(output.get("retryAfter", 0), first.retry)
             if reason == "oversize":
-                raise
+                if not safe:
+                    raise
+                # Never send an oversized clause. Keep other batches usable.
+                output["rows"].update({i: {"local": True} for i in ids})
+                output["sources"].update({i: "Deterministic" for i in ids})
+                output.update(model="Deterministic", fallback="oversize")
+                continue
             if (
                 not os.getenv("GEMINI_API_KEY")
                 and model == MODELS[0]
