@@ -113,6 +113,7 @@ const serve = http.createServer(async (req, res) => {
           ? ask
           : null,
       pages,
+      decodeURIComponent(req.headers["x-document"]),
     );
     send(200, { ...result, text });
   } catch (e) {
