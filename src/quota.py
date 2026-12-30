@@ -42,7 +42,8 @@ def retry_delay(headers, needed=1):
     waits = [seconds(headers.get("retry-after"))]
     for kind, minimum in (("tokens", needed), ("requests", 1)):
         remaining = headers.get("x-ratelimit-remaining-" + kind)
-        if remaining is None or (remaining.isdigit() and int(remaining) < minimum):
+        # The daily reset header alone does not establish request exhaustion.
+        if remaining is not None and remaining.isdigit() and int(remaining) < minimum:
             waits.append(seconds(headers.get("x-ratelimit-reset-" + kind)))
     return math.ceil(max(waits))
 
@@ -58,6 +59,23 @@ class Budget:
             "CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY, stamp REAL, tokens INTEGER, estimate INTEGER, prompt INTEGER)"
         )
         self.db.execute("CREATE TABLE IF NOT EXISTS cooldown(until REAL)")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS token_window(id INTEGER PRIMARY KEY, remaining INTEGER, until REAL)"
+        )
+
+    def observe(self, headers):
+        """Share Groq's remaining capacity across review stages."""
+        remaining = headers.get("x-ratelimit-remaining-tokens", "")
+        reset = seconds(headers.get("x-ratelimit-reset-tokens"))
+        if remaining.isdigit() and reset > 0:
+            self.db.execute(
+                "INSERT OR REPLACE INTO token_window VALUES(1,?,?)",
+                (int(remaining), self.clock() + reset),
+            )
+        if headers.get("x-ratelimit-remaining-requests") == "0":
+            delay = seconds(headers.get("x-ratelimit-reset-requests"))
+            if delay > 0:
+                self.pause(delay)
 
     def reserve(self, n):
         if n > self.limit:
@@ -70,6 +88,11 @@ class Budget:
             cooldown = self.db.execute("SELECT max(until) FROM cooldown").fetchone()[0]
             if cooldown:
                 return None, math.ceil(cooldown - now)
+            window = self.db.execute(
+                "SELECT remaining,until FROM token_window WHERE id=1 AND until>?", (now,)
+            ).fetchone()
+            if window and n > window[0]:
+                return None, math.ceil(window[1] - now)
             rows = self.db.execute(
                 "SELECT stamp,tokens FROM usage ORDER BY stamp"
             ).fetchall()
@@ -79,6 +102,8 @@ class Budget:
                     total -= v
                     if total + n <= self.tpm and len(rows) - i - 1 < self.rpm:
                         return None, math.ceil(stamp + 60 - now)
+            if window:
+                self.db.execute("UPDATE token_window SET remaining=remaining-? WHERE id=1", (n,))
             return self.db.execute(
                 "INSERT INTO usage(stamp,tokens) VALUES(?,?)", (now, n)
             ).lastrowid, 0

@@ -38,6 +38,36 @@ class Quota(unittest.TestCase):
             8,
         )
 
+    def test_provider_capacity(self):
+        now = [0]
+        budget = Budget(clock=lambda: now[0])
+        budget.observe({
+            "x-ratelimit-remaining-tokens": "800",
+            "x-ratelimit-reset-tokens": "12.2s",
+            "x-ratelimit-reset-requests": "24h",
+        })
+        self.assertTrue(budget.reserve(700)[0])
+        self.assertEqual(budget.reserve(101), (None, 13))
+        now[0] = 13
+        self.assertTrue(budget.reserve(101)[0])
+
+    def test_daily_reset_requires_confirmed_exhaustion(self):
+        headers = {"retry-after": "15", "x-ratelimit-reset-requests": "24h"}
+        self.assertEqual(retry_delay(headers), 15)
+        headers["x-ratelimit-remaining-requests"] = "0"
+        self.assertEqual(retry_delay(headers), 86400)
+
+    def test_minute_throttle_retries_once_after_wait(self):
+        api = MagicMock()
+        create = api.chat.completions.with_raw_response.create
+        create.side_effect = error(429, "limit", "25")
+        waits = []
+        budget = Budget(clock=lambda: sum(waits))
+        with patch.object(p, "DEADLINE", None), self.assertRaisesRegex(p.Failure, "rate"):
+            p.request(api, job, p.MODELS[0], waits.append, budget, fallback=False)
+        self.assertEqual(waits, [25])
+        self.assertEqual(create.call_count, 2)
+
     def test_batches(self):
         ids = list("abcdefgh")
         data = {

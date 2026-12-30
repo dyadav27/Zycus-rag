@@ -258,6 +258,7 @@ def request(api, job, model, sleep=time.sleep, budget=None, ids=None, fallback=F
                 max_completion_tokens=cap,
             )
             record(event, raw.headers, raw.status_code)
+            budget.observe(raw.headers)
             answer = raw.parse()
             usage = answer.usage
             if usage:
@@ -319,13 +320,15 @@ def request(api, job, model, sleep=time.sleep, budget=None, ids=None, fallback=F
                 event["waitSeconds"] = math.ceil(delay)
                 if code == 429:
                     budget.pause(delay)
-                    if attempt >= 1 or delay > 8:
+                    if attempt >= 1 or delay > 60 or (
+                        DEADLINE and time.monotonic() + delay + 42 > DEADLINE
+                    ):
                         raise Failure("rate", math.ceil(delay))
                 elif attempt >= 1:
                     raise Failure(
                         "timeout" if isinstance(e, APITimeoutError) else "unavailable"
                     )
-                if delay > 10:
+                if code != 429 and delay > 10:
                     raise Failure("budget", math.ceil(delay))
                 sleep(delay)
             else:
