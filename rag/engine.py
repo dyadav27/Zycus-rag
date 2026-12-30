@@ -53,7 +53,7 @@ def index_sections(sections: list[dict[str, Any]], *, document_id: str, source_n
             digest = hashlib.sha256(f"{document_id}:{source_ref}:{chunk_index}:{chunk}".encode()).hexdigest()[:20]
             metadata = {"document_id": document_id, "source_name": source_name, "source_ref": source_ref, "chunk_index": chunk_index}
             pages = section.get("pages") or []
-            if pages: metadata["pages"] = ",".join(str(p) for p in pages)
+            if pages: metadata["pages"] = ",".join(str(p.get("page", "")) if isinstance(p, dict) else str(p) for p in pages)
             records.append((f"{document_id}:{digest}", chunk, metadata))
     if not records: return 0
     ids, docs, metas = [r[0] for r in records], [r[1] for r in records], [r[2] for r in records]
@@ -77,7 +77,7 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
     if not query: return {"results": [], "fallback": False, "reason": "empty_query"}
     top_k = max(1, min(int(top_k), 12))
     try:
-        collection, encoder = _collection()
+        collection = _collection()
         where = {"document_id": document_id} if document_id else None
         count = collection.count()
         if count == 0: return {"results": [], "fallback": True, "reason": "empty_index"}
