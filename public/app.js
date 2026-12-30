@@ -307,16 +307,17 @@ ${
       $("#diff").innerHTML = diff(a[index].quote, $("#draft").value);
     };
 }
-// Match model evidence against extracted text without losing source offsets.
-// PDF/DOCX extraction can vary whitespace, Unicode punctuation and casing.
-function sourceSpan(source, quote) {
-  if (!source || !quote) return null;
+// Find every source occurrence of each model-provided evidence quote.
+// Matching is formatting-tolerant, but deliberately never fuzzy: unverified text
+// must not be highlighted as if it were a verbatim source citation.
+function sourceSpans(source, quotes) {
+  if (!source || !quotes?.length) return [];
   const normalize = (value) => {
     let text = "";
     const offsets = [];
     const ends = [];
     let pendingSpace = false;
-    for (let i = 0; i < value.length; ) {
+    for (let i = 0; i < value.length;) {
       const point = value.codePointAt(i);
       const char = String.fromCodePoint(point);
       const width = char.length;
@@ -344,12 +345,39 @@ function sourceSpan(source, quote) {
     return { text, offsets, ends };
   };
   const haystack = normalize(source);
-  const needle = normalize(quote).text;
-  if (needle.length < 3) return null;
-  const at = haystack.text.indexOf(needle);
-  if (at < 0) return null;
-  const last = at + needle.length - 1;
-  return { start: haystack.offsets[at], end: haystack.ends[last] };
+  const spans = [];
+  for (const quote of [...new Set(quotes.filter((value) => typeof value === "string").map((value) => value.trim()).filter(Boolean))]) {
+    const needle = normalize(quote).text;
+    if (needle.length < 3) continue;
+    let cursor = 0;
+    while (cursor <= haystack.text.length - needle.length) {
+      const at = haystack.text.indexOf(needle, cursor);
+      if (at < 0) break;
+      const last = at + needle.length - 1;
+      spans.push({ start: haystack.offsets[at], end: haystack.ends[last] });
+      cursor = at + Math.max(1, needle.length);
+    }
+  }
+  spans.sort((a, b) => a.start - b.start || a.end - b.end);
+  return spans.reduce((merged, span) => {
+    const previous = merged.at(-1);
+    if (previous && span.start <= previous.end) previous.end = Math.max(previous.end, span.end);
+    else merged.push({ ...span });
+    return merged;
+  }, []);
+}
+function highlightSource(source, quotes) {
+  const spans = sourceSpans(source, quotes);
+  if (!spans.length) return esc(source);
+  let cursor = 0;
+  let html = "";
+  for (const span of spans) {
+    html += esc(source.slice(cursor, span.start)) +
+      '<mark class="source-match" title="Verified source evidence">' +
+      esc(source.slice(span.start, span.end)) + "</mark>";
+    cursor = span.end;
+  }
+  return html + esc(source.slice(cursor));
 }
 function diff(a, b) {
   let x = a.split(/\s+/),
@@ -378,17 +406,8 @@ function workspace(a) {
 <label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).filter((v, i, all) => all.indexOf(v) === i).join(", "))}</label>
 <div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
   const sourceText = String(match.text || "");
-  const quotes = [f.evidence, f.quote, f.sourceQuote]
-    .filter((value) => typeof value === "string" && value.trim())
-    .filter((value, i, all) => all.indexOf(value) === i);
-  const span = quotes.map((quote) => sourceSpan(sourceText, quote)).find(Boolean);
-  const shown = span
-    ? esc(sourceText.slice(0, span.start)) +
-      '<mark class="source-match" title="Verified source evidence">' +
-      esc(sourceText.slice(span.start, span.end)) +
-      '</mark>' +
-      esc(sourceText.slice(span.end))
-    : esc(sourceText);
+  const quotes = [f.evidence, f.quote, f.sourceQuote];
+  const shown = highlightSource(sourceText, quotes);
   return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
 }).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
 <label>PLAYBOOK · ${esc(f.policy?.source || "Outside playbook")}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>
