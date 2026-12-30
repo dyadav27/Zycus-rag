@@ -7,6 +7,7 @@ still run when the optional RAG dependencies are unavailable.
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import os
 import re
 from collections import Counter
@@ -22,6 +23,7 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
+@lru_cache(maxsize=1)
 def _collection():
     import chromadb
     from sentence_transformers import SentenceTransformer
@@ -153,12 +155,12 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
             })
         results.sort(key=lambda item: item["hybrid_score"], reverse=True)
         return {"results": results[:top_k], "fallback": False, "reason": None}
-    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+    except Exception as exc:
         return {"results": [], "fallback": True, "reason": f"retrieval_unavailable:{type(exc).__name__}"}
 
 
 if __name__ == "__main__":
-    import argparse, json
+    import argparse\n    import json
     parser = argparse.ArgumentParser()
     parser.add_argument("--query", required=True)
     parser.add_argument("--document-id")
