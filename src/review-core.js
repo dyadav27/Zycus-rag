@@ -206,15 +206,23 @@ async function review(
           reason: model ? "disabled_by_config" : "deterministic_demo_mode",
           topics: {},
         };
+  const { exampleMatches } = require("./examples");
+  // Prioritize specific wording over generic headings without dropping competing evidence.
+  const hitsByTopic = Object.fromEntries(
+    ids.map((id) => [id, locate(clauses, id)]),
+  );
   const retrievalOptions = Object.fromEntries(
     ids.map((id) => [
       id,
       [
         ...new Set([
+          ...hitsByTopic[id]
+            .filter((c) => exampleMatches(id, c.text).length)
+            .map((c) => c.ref),
           ...(rag.topics?.[id]?.results || [])
             .map((item) => item.source_ref)
             .filter(Boolean),
-          ...locate(clauses, id).map((item) => item.ref),
+          ...hitsByTopic[id].map((item) => item.ref),
         ]),
       ],
     ]),
@@ -254,7 +262,7 @@ async function review(
   for (const id of ids) {
     const [title, , risk] = topics[id],
       policy = policies[id] || retrieve(id),
-      hits = locate(clauses, id);
+      hits = hitsByTopic[id];
     const q = extracted?.[id]?.quote;
     const aiHits = q?.trim()
       ? candidateClauses.filter(

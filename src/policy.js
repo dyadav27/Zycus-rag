@@ -1,3 +1,4 @@
+const { exampleMatches, assessExample } = require("./examples");
 const rules = require("../data/rules.json");
 const topics = {
   data: [
@@ -45,7 +46,9 @@ function retrieve(id) {
   return rules[id] ?? null;
 }
 function locate(parts, id) {
-  return parts.filter((c) => topics[id][1].test(c.text));
+  return parts.filter(
+    (c) => topics[id][1].test(c.text) || exampleMatches(id, c.text).length,
+  );
 }
 const drafts = {
   data: "All data processed under this Agreement remains the property of Zycus or its customer, where applicable.",
@@ -64,6 +67,10 @@ function monthWords(n) {
   return tens[Math.floor(n / 10)] + (n % 10 ? "-" + small[n % 10] : "");
 }
 function assess(id, s, policy) {
+  const prior = standardAssessment(id, s, policy);
+  return s && policy ? assessExample(id, s, policy, prior, monthWords) : prior;
+}
+function standardAssessment(id, s, policy) {
   const result = (status, why, quote = "", edit = "", partial = false) => ({
     status,
     why,

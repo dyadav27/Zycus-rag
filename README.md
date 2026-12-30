@@ -339,6 +339,26 @@ Run `node --test`, `python -m unittest discover -s tests` and
 Set `TEST_OCR=1` with Tesseract installed for the OCR fixtures.
 
 
+## Clause example library
+
+[54 parameterized examples](data/clause-patterns.json) cover payment (16),
+termination (16), renewal (12) and fee caps (10). The examples prioritize
+matching source sections in the extraction shortlist and lexical fallback.
+Local checks match durations in the uploaded text, including paired written
+and numeric forms, then use the active playbook for the replacement.
+Examples are never added to the uploaded contract's Chroma collection or
+sent as extra prompt text. Live model edits still require independent validation.
+
+Try [Rosewood](Test-contracts/Rosewood.txt) in demo mode. Expect four changes
+under the default playbook. Sections 1–3 should each move to thirty (30) days.
+Section 4 should move to twelve (12) months. The support deadline and breach
+notice in sections 5 and 6 should stay unchanged.
+
+Run `node --test test/examples.test.js`. On two generated variations per
+template, the previous local policy (8760b6f) produced 23 exact edits out
+of 108. The expanded library produced 108. This measures template coverage.
+Real contracts may contain qualifiers and phrasing outside these examples.
+
 ## Exploratory benchmark
 
 Download [CUAD v1](https://huggingface.co/datasets/theatticusproject/cuad)
@@ -352,14 +372,14 @@ not blind estimates of live AI quality or legal correctness.
 | --- | ---: | ---: | ---: |
 | Governing law | 97.9% | 93.9% | 274 / 277 |
 | Cap on liability | 75.3% | 79.7% | 106 / 122 |
-| Termination for convenience | 89.5% | 45.9% | 49 / 51 |
+| Termination for convenience | 90.0% | 48.6% | 52 / 54 |
 | Renewal term | 66.7% | 77.7% | 86 / 94 |
 
 Presence means a topic was found somewhere in a document with that annotation.
 Span containment ignores case and whitespace and can count a long section.
 It does not measure highlight boundaries. Of the eligible documents, 136
 had a section longer than 5,000 characters. Termination recall rose from
-33/111 to 51/111, with false positives rising from 3 to 6. Review missing
+51/111 to 54/111 with six false positives in both runs. Review missing
 termination findings and renewal matches manually.
 
 Run `npm run build:lens` followed by `node features-smoke.js` for browser

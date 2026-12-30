@@ -3,12 +3,15 @@ function rank(clauses, id) {
   return clauses
     .flatMap((c) => {
       const hit = topics[id][1].exec(c.text);
-      if (!hit) return [];
+      const example = require("./examples").exampleMatches(id, c.text)[0];
+      if (!hit && !example) return [];
+      const index = example?.start ?? hit.index;
       const score =
         5 +
-        (hit.index < 80 ? 3 : 0) +
+        (example ? 5 : 0) +
+        (index < 80 ? 3 : 0) +
         Number(/\d+\s+days|months/i.test(c.text));
-      const start = c.text.length <= 580 ? 0 : Math.max(0, hit.index - 170);
+      const start = c.text.length <= 580 ? 0 : Math.max(0, index - 170);
       const text = c.text.slice(start, start + 580);
       return [
         {
