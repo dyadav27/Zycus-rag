@@ -103,3 +103,11 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         return {"results": results[:top_k], "fallback": False, "reason": None}
     except Exception as exc:
         return {"results": [], "fallback": True, "reason": f"retrieval_unavailable:{type(exc).__name__}"}
+
+
+def delete_document(document_id: str) -> None:
+    """Remove a document's chunks after its review retrieval has completed."""
+    if not document_id:
+        return
+    collection, _ = _collection()
+    collection.delete(where={"document_id": document_id})
