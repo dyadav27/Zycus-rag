@@ -96,7 +96,18 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
             meta = metas[i]
             results.append({"text": doc, "source_ref": meta.get("source_ref"), "source_id": f'{meta.get("document_id", "document")}:{meta.get("source_ref", meta.get("chunk_index", i))}', "document_id": meta.get("document_id"), "source_name": meta.get("source_name"), "chunk_index": meta.get("chunk_index", i), "pages": meta.get("pages"), "semantic_score": round(1 - float(distances[i]), 4), "lexical_score": round(lexical[i], 4), "hybrid_score": round(1 / (60 + sem_rank[i]) + 1 / (60 + lex_rank[i]), 6)})
         results.sort(key=lambda item: item["hybrid_score"], reverse=True)
-        return {"results": results[:top_k], "fallback": False, "reason": None}
+        # A long section may create several chunks; return one best chunk per
+        # source section so top-k represents distinct evidence locations.
+        unique, seen = [], set()
+        for item in results:
+            key = item.get("source_ref") or item["source_id"]
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+            if len(unique) == top_k:
+                break
+        return {"results": unique, "fallback": False, "reason": None}
     except Exception as exc:
         return {"results": [], "fallback": True, "reason": f"retrieval_unavailable:{type(exc).__name__}"}
 
