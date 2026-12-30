@@ -173,7 +173,7 @@ async function review(text, model, pages = []) {
               .filter((c) => !c.pages.some((p) => p.uncertain))
               .map(({ text, ref }) => ({ text, ref })),
             names,
-            options: retrievalOptions,
+            ...(rag.available ? { options: retrievalOptions } : {}),
           },
           ids,
           ["quote"],
