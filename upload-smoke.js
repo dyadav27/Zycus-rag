@@ -55,14 +55,25 @@ const server = require("./server");
         ]);
         if (f.quote) assert.ok(source.text.includes(f.quote));
       }
+      const payment = result.findings.find((f) => f.id === "payment");
+      assert.equal(payment.status, "Deviation");
+      // Simulate model evidence with line wrapping different from the parser text.
+      await page.evaluate(() => {
+        const saved = JSON.parse(localStorage.review);
+        const finding = saved.findings.find((f) => f.id === "payment");
+        finding.quote = finding.quote.replace(/\s+/g, "\n");
+        localStorage.setItem("review", JSON.stringify(saved));
+      });
+      await page.reload();
       await page
         .locator(".row")
         .filter({ hasText: "Payment terms" })
         .first()
         .click();
-      const payment = result.findings.find((f) => f.id === "payment");
-      assert.equal(payment.status, "Deviation");
-      assert.equal(await page.textContent("mark.source-match"), payment.quote);
+      const highlighted = await page.textContent("mark.source-match");
+      assert.ok(highlighted, "formatted evidence should still be highlighted");
+      assert.match(highlighted, /15 days/);
+      assert.doesNotMatch(highlighted, /\n/);
       assert.match(await page.textContent("#diff del"), /15/);
       assert.match(await page.textContent("#diff ins"), /30/);
       assert.equal(await page.inputValue("#draft"), payment.edit);
