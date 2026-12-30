@@ -140,9 +140,14 @@ async function review(text, model, pages = []) {
     const policy = retrieve(id);
     return [id, [topics[id][0], policy?.rule || "", policy?.impact || ""].filter(Boolean).join(" ")];
   }));
-  const rag = model
+  const rag = model && process.env.RAG_ENABLED !== "false"
     ? await retrieveContract(clauses, ragQueries)
-    : { available: false, skipped: true, reason: "deterministic_demo_mode", topics: {} };
+    : {
+        available: false,
+        skipped: true,
+        reason: model ? "disabled_by_config" : "deterministic_demo_mode",
+        topics: {},
+      };
   const ragRefs = new Map();
   for (const id of ids) {
     for (const item of rag.topics?.[id]?.results || []) {
