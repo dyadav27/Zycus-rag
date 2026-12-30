@@ -2,7 +2,7 @@
 
 An AI-assisted contract review application for procurement teams. It extracts vendor agreement clauses, uses ChromaDB hybrid retrieval to locate relevant evidence, compares that evidence with a procurement playbook, and helps reviewers prepare controlled negotiation drafts while keeping legal decisions with people.
 
-> **Track B prototype. Use synthetic or explicitly authorised documents only.** This application is not legal advice and does not approve contracts.
+> **Document handling:** Use synthetic or explicitly authorised documents only. This application is not legal advice and does not approve contracts.
 
 ## Key capabilities
 
