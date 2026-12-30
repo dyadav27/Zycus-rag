@@ -41,7 +41,8 @@ The model does not directly decide what enters the draft. Application code resol
 | Web app | Node.js, HTML, CSS, browser JavaScript |
 | Document parsing | Mammoth (DOCX), pdf-parse (PDF), UTF-8 text |
 | AI | Groq primary; optional Google Gemini fallback |
-| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, lexical + semantic rank fusion |\n| Validation | Python worker and independent rule/scope checks |
+| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, lexical + semantic rank fusion |
+| Validation | Python worker and independent rule/scope checks |
 | OCR | Optional Tesseract; optional PaddleOCR path |
 | Review state | Browser localStorage |
 | Hosting | Render |
