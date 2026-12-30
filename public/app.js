@@ -307,6 +307,47 @@ ${
       $("#diff").innerHTML = diff(a[index].quote, $("#draft").value);
     };
 }
+// Match model evidence against extracted text without losing source offsets.
+// PDF/DOCX extraction can vary whitespace, Unicode punctuation and casing.
+function sourceSpan(source, quote) {
+  if (!source || !quote) return null;
+  const normalize = (value) => {
+    let text = "";
+    const offsets = [];
+    let pendingSpace = false;
+    for (let i = 0; i < value.length; ) {
+      const point = value.codePointAt(i);
+      const char = String.fromCodePoint(point);
+      const width = char.length;
+      const folded = char.normalize("NFKC").toLocaleLowerCase("en");
+      const canonical = folded.replace(/[’‘]/g, "'").replace(/[‐‑‒–—]/g, "-");
+      for (const part of canonical) {
+        if (/\s/u.test(part)) {
+          pendingSpace = text.length > 0;
+          continue;
+        }
+        if (pendingSpace) {
+          text += " ";
+          offsets.push(i);
+          pendingSpace = false;
+        }
+        for (let j = 0; j < part.length; j++) {
+          text += part[j];
+          offsets.push(i);
+        }
+      }
+      i += width;
+    }
+    return { text, offsets };
+  };
+  const haystack = normalize(source);
+  const needle = normalize(quote).text;
+  if (needle.length < 3) return null;
+  const at = haystack.text.indexOf(needle);
+  if (at < 0) return null;
+  const last = at + needle.length - 1;
+  return { start: haystack.offsets[at], end: haystack.offsets[last] + 1 };
+}
 function diff(a, b) {
   let x = a.split(/\s+/),
     y = b.split(/\s+/),
@@ -333,11 +374,17 @@ function workspace(a) {
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
 <label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).filter((v, i, all) => all.indexOf(v) === i).join(", "))}</label>
 <div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
-  const quote = f.evidence || f.quote || f.sourceQuote || "";
   const sourceText = String(match.text || "");
-  const at = quote ? sourceText.indexOf(quote) : -1;
-  const shown = at >= 0
-    ? esc(sourceText.slice(0, at)) + '<mark class="source-match">' + esc(quote) + '</mark>' + esc(sourceText.slice(at + quote.length))
+  const quotes = [f.evidence, f.quote, f.sourceQuote]
+    .filter((value) => typeof value === "string" && value.trim())
+    .filter((value, i, all) => all.indexOf(value) === i);
+  const span = quotes.map((quote) => sourceSpan(sourceText, quote)).find(Boolean);
+  const shown = span
+    ? esc(sourceText.slice(0, span.start)) +
+      '<mark class="source-match" title="Verified source evidence">' +
+      esc(sourceText.slice(span.start, span.end)) +
+      '</mark>' +
+      esc(sourceText.slice(span.end))
     : esc(sourceText);
   return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
 }).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
