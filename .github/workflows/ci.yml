@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      RAG_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt -r requirements-rag.txt
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check src/review.js
+          node --check src/rag.js
+          node --check public/app.js
+      - name: Check Python syntax
+        run: python -m compileall -q rag
+      - name: Run Node regression tests
+        run: npm test
+      - name: Run Python regression tests
+        run: |
+          python -m unittest discover -s test -v
+          python -m unittest discover -s tests -v
