@@ -115,7 +115,7 @@ The review pipeline now uses **ChromaDB as its vector database**:
 5. Retrieved source references prioritize evidence supplied to the extraction model. Existing deterministic topic matching, policy assessment, quote verification and Python redline validation remain authoritative. Vector similarity never marks a clause compliant or non-compliant.
 6. The document's Chroma records are deleted after retrieval. If ChromaDB or its embedding model is unavailable, the existing review flow continues and reports the RAG fallback reason.
 
-The database path defaults to `.rag/chroma` and can be changed with `RAG_DB_PATH`. The collection name can be changed with `RAG_COLLECTION`. The first RAG request may download Chroma's default ONNX embedding model, so allow additional startup time and outbound network access on first use.
+The database path defaults to `.rag/chroma` and can be changed with `RAG_DB_PATH`. The collection name can be changed with `RAG_COLLECTION`. Set `RAG_ENABLED=false` to disable retrieval without disabling contract review. The first RAG request may download Chroma's default ONNX embedding model, so allow additional startup time and outbound network access on first use.
 
 Install the RAG dependency with `pip install -r requirements-rag.txt`. The Render build command installs it automatically. The current implementation uses local per-review indexing rather than a long-lived shared contract corpus; this avoids retaining uploaded contract chunks between reviews.
 
