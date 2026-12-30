@@ -1,17 +1,21 @@
 """JSON stdin/stdout bridge for ChromaDB retrieval from Node."""
 from __future__ import annotations
 import json, sys
-from rag.engine import index_sections, retrieve
+from rag.engine import delete_document, index_sections, retrieve
 
 def main():
     request = json.load(sys.stdin)
     doc_id = request["document_id"]
     indexed = index_sections(request.get("sections", []), document_id=doc_id, source_name=request.get("source_name", "uploaded contract"))
     output = {"indexed_chunks": indexed, "topics": {}, "fallback": False}
-    for topic, query in request.get("queries", {}).items():
-        result = retrieve(query, document_id=doc_id, top_k=6)
-        output["topics"][topic] = result
-        output["fallback"] = output["fallback"] or result["fallback"]
+    try:
+        for topic, query in request.get("queries", {}).items():
+            result = retrieve(query, document_id=doc_id, top_k=6)
+            output["topics"][topic] = result
+            output["fallback"] = output["fallback"] or result["fallback"]
+    finally:
+        # Contract text is not retained in the local vector store after retrieval.
+        delete_document(doc_id)
     print(json.dumps(output, ensure_ascii=False))
 
 if __name__ == "__main__":
