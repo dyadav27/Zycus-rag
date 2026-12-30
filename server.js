@@ -92,8 +92,9 @@ const serve = http.createServer(async (req, res) => {
         return send(413, { error: "Upload exceeds 3 MB." });
       chunks.push(chunk);
     }
+    const documentName = decodeURIComponent(req.headers["x-document"]);
     const { text, pages } = await document(
-      decodeURIComponent(req.headers["x-document"]),
+      documentName,
       Buffer.concat(chunks),
     );
     stage =
@@ -113,7 +114,7 @@ const serve = http.createServer(async (req, res) => {
           ? ask
           : null,
       pages,
-      decodeURIComponent(req.headers["x-document"]),
+      documentName,
     );
     send(200, { ...result, text });
   } catch (e) {
