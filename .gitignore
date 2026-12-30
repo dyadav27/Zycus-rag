@@ -10,3 +10,6 @@ __pycache__/
 
 .groq-budget.sqlite*
 .venv-paddle/
+
+# Local ChromaDB vector store
+.rag/
