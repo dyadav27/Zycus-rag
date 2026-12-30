@@ -148,12 +148,6 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
         reason: model ? "disabled_by_config" : "deterministic_demo_mode",
         topics: {},
       };
-  const ragRefs = new Map();
-  for (const id of ids) {
-    for (const item of rag.topics?.[id]?.results || []) {
-      if (item.source_ref && !ragRefs.has(item.source_ref)) ragRefs.set(item.source_ref, item.hybrid_score);
-    }
-  }
   const retrievalOptions = Object.fromEntries(ids.map((id) => [id, [...new Set([
     ...(rag.topics?.[id]?.results || []).map((item) => item.source_ref).filter(Boolean),
     ...locate(clauses, id).map((item) => item.ref),
