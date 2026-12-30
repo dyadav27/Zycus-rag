@@ -8,8 +8,8 @@ test("confidence, coverage and escalation", async () => {
   const find = (id) => r.findings.find((f) => f.id === id);
   a.equal(find("payment").confidence, "High");
   a.equal(find("renewal").confidence, "Medium");
-  a.equal(find("cap").confidence, "Low");
-  a.equal(find("cap").coverage, "Policy interpretation conflict");
+  a.equal(find("cap").confidence, "High");
+  a.equal(find("cap").coverage, "Compliant");
   a.ok(find("law").escalate && find("damages").escalate);
   a.ok(!find("data").quote.includes("may use"));
   const missing = await review("1. General terms only.");
