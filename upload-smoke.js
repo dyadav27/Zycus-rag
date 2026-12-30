@@ -62,6 +62,7 @@ const server = require("./server");
         const saved = JSON.parse(localStorage.review);
         const finding = saved.findings.find((f) => f.id === "payment");
         finding.quote = finding.quote.replace(/\s+/g, "\n");
+        finding.sourceQuote = "Late payments shall accrue interest at 2% per month.";
         localStorage.setItem("review", JSON.stringify(saved));
       });
       await page.reload();
@@ -70,10 +71,11 @@ const server = require("./server");
         .filter({ hasText: "Payment terms" })
         .first()
         .click();
-      const highlighted = await page.textContent("mark.source-match");
-      assert.ok(highlighted, "formatted evidence should still be highlighted");
-      assert.match(highlighted, /15 days/);
-      assert.doesNotMatch(highlighted, /\n/);
+      const highlighted = await page.locator("mark.source-match").allTextContents();
+      assert.equal(highlighted.length, 2, "both distinct evidence passages should be highlighted");
+      assert.match(highlighted[0], /15 days/);
+      assert.match(highlighted[1], /Late payments/);
+      assert.ok(highlighted.every((text) => !text.includes("\n")));
       assert.match(await page.textContent("#diff del"), /15/);
       assert.match(await page.textContent("#diff ins"), /30/);
       assert.equal(await page.inputValue("#draft"), payment.edit);
