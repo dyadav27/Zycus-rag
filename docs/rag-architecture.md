@@ -1,43 +1,63 @@
-# RAG architecture
+# ChromaDB RAG architecture
 
 ```text
 Uploaded contract
       |
 Existing extraction pipeline (PDF / DOCX / TXT + OCR)
       |
-Normalized text + page/section metadata
+Normalized text + parser section/page references
       |
-Chunker (paragraph-aware, bounded overlap)
+Bounded, overlapping section chunker
       |
-Sentence Transformers encoder
+ChromaDB PersistentClient (.rag/chroma)
       |
-Persistent ChromaDB collection
+Chroma built-in ONNX MiniLM embedding function
       |
-Query -> semantic top-N + lexical ranking
+Playbook topic query -> document-scoped vector top-k
       |
-Reciprocal Rank Fusion + deduplication
+Lexical coverage + semantic rank -> Reciprocal Rank Fusion
       |
-Evidence pack (quoted text + source/page/chunk IDs)
+Source-ref ranked candidate sections
       |
-Existing review model -> validation -> deterministic policy engine
+Existing extraction model (exact quote from original section)
+      |
+Existing deterministic policy engine + Python quote/redline validation
       |
 Findings / suggested redlines / source citations
+      |
+Delete indexed contract chunks
 ```
 
-## Design decisions
+## Runtime behavior
 
-- **ChromaDB** stores dense vectors and metadata persistently.
-- **all-MiniLM-L6-v2** is a compact general-purpose embedding model suitable for a first deployable baseline.
-- **Hybrid retrieval** combines semantic similarity with lexical coverage, then uses reciprocal-rank fusion so neither raw score scale dominates.
-- **Document scoping** uses a document ID filter to prevent cross-contract evidence mixing.
-- **Evidence-first** output preserves exact source text and identifiers for review traceability.
-- **Graceful degradation** is explicit: callers receive `fallback=true` when the vector index is empty or unavailable.
+- **Vector database:** ChromaDB, using a persistent local collection named `contract_chunks` by default.
+- **Embeddings:** Chroma's built-in ONNX MiniLM embedding function. Embeddings are generated locally; no hosted embedding API or PyTorch/Sentence Transformers stack is needed.
+- **Chunking:** extracted parser sections are chunked to a maximum of 1,100 characters with 160-character overlap. Each chunk retains its source section reference and page metadata.
+- **Hybrid retrieval:** each playbook topic is queried separately. Chroma semantic results are reranked with lexical query coverage using reciprocal-rank fusion.
+- **Candidate selection:** top Chroma source references are passed as extraction options. Deterministic pattern matches are unioned into the candidate set so existing exact-match coverage is preserved.
+- **Evidence safety:** Chroma only retrieves and prioritizes passages. The model must still quote the original section; `src/policy.js` determines rule-based assessments, and `src/validation.py` validates proposed edits. Vector similarity never decides compliance.
+- **Isolation:** every query is filtered by a SHA-256-derived document ID. Contract chunks are deleted from the Chroma collection after retrieval. The app does not use one contract's vectors as evidence for another.
+- **Fallback:** missing Python/Chroma dependencies, embedding failures or unavailable vector results are reported in the API's `rag` diagnostic object. The existing review path remains available and does not silently treat retrieval failure as compliance.
 
-## Production follow-ups
+## Configuration
 
-1. Generate a unique document ID per upload and index only after extraction succeeds.
-2. Persist page/section metadata from the parser instead of indexing a single flat string.
-3. Add per-document cleanup / TTL when a review expires.
-4. Add retrieval evaluation cases (recall@k, MRR, source correctness) using representative clauses.
-5. Wire evidence into the review prompt with a strict instruction to cite supplied source IDs.
-6. Keep policy decisions in `src/policy.js` and source-quote validation in `src/validation.py`; do not let embeddings determine compliance.
+| Variable | Default | Purpose |
+|---|---|---|
+| `RAG_DB_PATH` | `.rag/chroma` | Local Chroma persistence directory |
+| `RAG_COLLECTION` | `contract_chunks` | Chroma collection |
+| `RAG_TIMEOUT_MS` | `300000` | Maximum time for indexing and topic retrieval, including first model initialization |
+| `PYTHON_BIN` | platform venv path | Optional explicit Python executable |
+
+Install `requirements-rag.txt` alongside the existing Python requirements. The Render blueprint does this during build.
+
+## Current boundaries
+
+This is a per-review local vector index, not a shared enterprise contract knowledge base. It indexes the uploaded agreement's extracted sections, uses ChromaDB for semantic retrieval, and removes that document's records when retrieval finishes. The first request on a fresh environment may download Chroma's ONNX embedding model. The current Render free service has no persistent disk configured, but per-review indexing means the vector collection is rebuilt from the current upload rather than relying on prior stored contracts.
+
+## Evaluation still required
+
+1. Measure recall@k and MRR on a labelled set of contract clauses and paraphrases.
+2. Test DOCX, searchable PDF, TXT and OCR-derived section references end-to-end.
+3. Confirm Chroma's first-run model download and memory footprint on the target Render instance.
+4. Run the full Node, Python and browser regression suites after installing all dependencies.
+5. Verify that a RAG outage cleanly falls back without changing policy outcomes.
