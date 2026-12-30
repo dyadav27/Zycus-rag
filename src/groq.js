@@ -90,8 +90,17 @@ function session(invoke = call) {
     }
   }
   const extract = async (task, input, ids) => {
-    const shortlist = require("./retrieval").candidates(input, ids);
-    const selected = ids.filter((k) => shortlist.options[k].length);
+    // review.js supplies per-topic ChromaDB top-k source refs, already unioned
+    // with deterministic matches. Preserve the lexical shortlist as fallback.
+    const fallback = require("./retrieval").candidates(input, ids);
+    const options = input.options || fallback.options;
+    const refs = new Set(Object.values(options).flat());
+    const shortlist = {
+      clauses: input.clauses.filter((clause) => refs.has(clause.ref)),
+      names: input.names,
+      options,
+    };
+    const selected = ids.filter((k) => (shortlist.options[k] || []).length);
     const result = selected.length
       ? await stage(
           "extraction",
@@ -103,15 +112,13 @@ function session(invoke = call) {
       : {};
     return Object.fromEntries(
       ids.map((k) => {
-        const snippet = result[k]?.quote;
         const ref =
-          (result[k]?.local ? shortlist.options[k][0] : result[k]?.ref) ||
-          shortlist.clauses.find((c) => c.text === snippet)?.ref;
-        const full = input.clauses.find((c) => c.ref === ref);
+          (result[k]?.local ? shortlist.options[k]?.[0] : result[k]?.ref) || "";
+        const full = input.clauses.find((clause) => clause.ref === ref);
         return [
           k,
           {
-            quote: full && shortlist.options[k].includes(ref) ? full.text : "",
+            quote: full && shortlist.options[k]?.includes(ref) ? full.text : "",
           },
         ];
       }),
