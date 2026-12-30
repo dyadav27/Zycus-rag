@@ -16,7 +16,7 @@ function retrieveContract(sections, queries, sourceName = "uploaded contract") {
   return new Promise((resolve) => {
     const child = execFile(
       pythonPath(), ["-m", "rag.bridge"],
-      { cwd: process.cwd(), timeout: Number(process.env.RAG_TIMEOUT_MS || 180000), maxBuffer: 2 * 1024 * 1024 },
+      { cwd: process.cwd(), timeout: Number(process.env.RAG_TIMEOUT_MS || 300000), maxBuffer: 2 * 1024 * 1024 },
       (error, stdout) => {
         if (error) return resolve({ available: false, reason: error.code || "rag_process_failed", topics: {} });
         try {
