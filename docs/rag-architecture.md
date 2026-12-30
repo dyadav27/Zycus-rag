@@ -46,6 +46,7 @@ Delete indexed contract chunks
 | `RAG_DB_PATH` | `.rag/chroma` | Local Chroma persistence directory |
 | `RAG_COLLECTION` | `contract_chunks` | Chroma collection |
 | `RAG_TIMEOUT_MS` | `300000` | Maximum time for indexing and topic retrieval, including first model initialization |
+| `RAG_ENABLED` | `true` | Set to `false` to skip vector retrieval while keeping the existing review path active |
 | `PYTHON_BIN` | platform venv path | Optional explicit Python executable |
 
 Install `requirements-rag.txt` alongside the existing Python requirements. The Render blueprint does this during build.
