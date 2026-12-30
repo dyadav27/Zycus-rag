@@ -129,7 +129,7 @@ function route(f) {
       : f.status;
   return f;
 }
-async function review(text, model, pages = []) {
+async function review(text, model, pages = [], sourceName = "uploaded contract") {
   const clauses = sections(text, pages),
     ids = Object.keys(topics);
   const names = Object.fromEntries(ids.map((id) => [id, topics[id][0]]));
@@ -141,7 +141,7 @@ async function review(text, model, pages = []) {
     return [id, [topics[id][0], policy?.rule || "", policy?.impact || ""].filter(Boolean).join(" ")];
   }));
   const rag = model && process.env.RAG_ENABLED !== "false"
-    ? await retrieveContract(clauses, ragQueries)
+    ? await retrieveContract(clauses, ragQueries, sourceName)
     : {
         available: false,
         skipped: true,
