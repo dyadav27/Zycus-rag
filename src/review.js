@@ -140,7 +140,9 @@ async function review(text, model, pages = []) {
     const policy = retrieve(id);
     return [id, [topics[id][0], policy?.rule || "", policy?.impact || ""].filter(Boolean).join(" ")];
   }));
-  const rag = await retrieveContract(clauses, ragQueries);
+  const rag = model
+    ? await retrieveContract(clauses, ragQueries)
+    : { available: false, skipped: true, reason: "deterministic_demo_mode", topics: {} };
   const ragRefs = new Map();
   for (const id of ids) {
     for (const item of rag.topics?.[id]?.results || []) {
@@ -299,6 +301,7 @@ async function review(text, model, pages = []) {
     rag: {
       provider: "ChromaDB",
       available: !!rag.available,
+      skipped: !!rag.skipped,
       indexedChunks: rag.indexed_chunks || 0,
       reason: rag.reason || null,
       topics: Object.fromEntries(ids.map((id) => [id, (rag.topics?.[id]?.results || []).slice(0, 3).map((item) => ({
