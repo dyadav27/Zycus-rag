@@ -41,7 +41,7 @@ The model does not directly decide what enters the draft. Application code resol
 | Web app | Node.js, HTML, CSS, browser JavaScript |
 | Document parsing | Mammoth (DOCX), pdf-parse (PDF), UTF-8 text |
 | AI | Groq primary; optional Google Gemini fallback |
-| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, weighted lexical and semantic scores |
+| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, BM25 keyword retrieval and dense semantic retrieval fused with Reciprocal Rank Fusion (RRF) |
 | Validation | Python worker and independent rule/scope checks |
 | OCR | Optional Tesseract; optional PaddleOCR path |
 | Review state | Browser localStorage |
@@ -111,8 +111,9 @@ The review pipeline now uses **ChromaDB as its vector database**:
 1. The uploaded contract is parsed into source-addressable sections (the same section references used by the review UI).
 2. Each section is chunked with bounded overlap and indexed in a local persistent ChromaDB collection.
 3. Chroma's built-in ONNX MiniLM embedding function creates and queries dense vectors locally; no hosted embedding API or PyTorch model is required.
-4. For each playbook topic, the app scores up to 512 document-scoped chunks using 68% cosine similarity and 32% normalized keyword coverage and frequency. It filters weak matches and keeps the highest-scoring chunk per section. These weights and thresholds are heuristics.
-5. Retrieved source references prioritize evidence supplied to the extraction model. Existing deterministic topic matching, policy assessment, quote verification and Python redline validation remain authoritative. Vector similarity never marks a clause compliant or non-compliant.
+4. For each playbook topic, the app runs dense ChromaDB similarity search and an independent BM25 keyword search over the complete document-scoped chunk corpus. BM25 uses term frequency, inverse document frequency and document-length normalisation.
+5. The two ranked lists are combined with Reciprocal Rank Fusion (RRF), which avoids treating BM25 and cosine similarity scores as if they shared the same scale. Results retain both component scores/ranks and are deduplicated to the best chunk per source section. RRF is a retrieval heuristic, not a legal decision.
+6. Retrieved source references prioritize evidence supplied to the extraction model. Existing deterministic topic matching, policy assessment, quote verification and Python redline validation remain authoritative. Retrieval scores never mark a clause compliant or non-compliant.
 6. The document's Chroma records are deleted after retrieval. If ChromaDB or its embedding model is unavailable, the existing review flow continues and reports the RAG fallback reason.
 
 The database path defaults to `.rag/chroma` and can be changed with `RAG_DB_PATH`. The collection name can be changed with `RAG_COLLECTION`. Set `RAG_ENABLED=false` to disable retrieval without disabling contract review. The first RAG request may download Chroma's default ONNX embedding model, so allow additional startup time and outbound network access on first use.

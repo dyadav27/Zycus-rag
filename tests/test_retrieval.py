@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from rag.engine import (
-    _lexical_scores,
+    _bm25_scores,
     chunk_text,
     delete_document,
     index_sections,
@@ -27,14 +27,26 @@ class FakeCollection:
     def count(self):
         return len(self.rows)
 
+    def get(self, where=None, include=None):
+        rows = [
+            (key, doc, meta) for key, (doc, meta, _) in self.rows.items()
+            if not where or meta.get("document_id") == where["document_id"]
+        ]
+        return {
+            "ids": [row[0] for row in rows],
+            "documents": [row[1] for row in rows],
+            "metadatas": [row[2] for row in rows],
+        }
+
     def query(self, query_texts, n_results, where, include):
         rows = [
-            (doc, meta) for doc, meta, _ in self.rows.values()
+            (key, doc, meta) for key, (doc, meta, _) in self.rows.items()
             if not where or meta.get("document_id") == where["document_id"]
         ][:n_results]
         return {
-            "documents": [[row[0] for row in rows]],
-            "metadatas": [[row[1] for row in rows]],
+            "ids": [[row[0] for row in rows]],
+            "documents": [[row[1] for row in rows]],
+            "metadatas": [[row[2] for row in rows]],
             "distances": [[0.1 + i * 0.01 for i in range(len(rows))]],
         }
 
@@ -56,8 +68,8 @@ class RetrievalUnitTests(unittest.TestCase):
         self.assertTrue(all(len(chunk) <= 500 for chunk in chunks))
         self.assertIn(chunks[0][-80:], chunks[1])
 
-    def test_lexical_score_prefers_matching_clause(self):
-        scores = _lexical_scores(
+    def test_bm25_score_prefers_matching_clause(self):
+        scores = _bm25_scores(
             "limitation liability aggregate cap",
             [
                 "The supplier shall maintain insurance coverage.",
@@ -65,6 +77,46 @@ class RetrievalUnitTests(unittest.TestCase):
             ],
         )
         self.assertGreater(scores[1], scores[0])
+
+    def test_bm25_prefers_exact_contract_terms(self):
+        scores = _bm25_scores(
+            "aggregate liability cap",
+            [
+                "The supplier shall maintain insurance coverage.",
+                "Aggregate liability shall not exceed the fees paid.",
+                "The supplier must provide regular reports.",
+            ],
+        )
+        self.assertGreater(scores[1], scores[0])
+        self.assertGreater(scores[1], scores[2])
+
+    def test_rrf_combines_independent_semantic_and_bm25_rankings(self):
+        collection = FakeCollection()
+        with patch("rag.engine._collection", return_value=collection):
+            index_sections([
+                {"ref": "semantic", "text": "The maximum financial exposure is limited to recent service charges."},
+                {"ref": "keyword", "text": "Aggregate liability cap: total liability shall not exceed fees paid."},
+                {"ref": "noise", "text": "The supplier shall maintain office records."},
+            ], document_id="contract")
+            query = collection.query
+
+            def ranked(**kwargs):
+                result = query(**kwargs)
+                # Dense search ranks the paraphrase first; BM25 should recover
+                # the exact legal terminology and RRF should combine both.
+                result["distances"] = [[0.05, 0.18, 0.85]]
+                return result
+
+            with patch.object(collection, "query", ranked):
+                hits = retrieve("aggregate liability cap fees", document_id="contract")
+                self.assertFalse(hits["fallback"])
+                self.assertEqual(hits["results"][0]["source_ref"], "keyword")
+                self.assertGreater(hits["results"][0]["bm25_score"], 0)
+                self.assertIsNotNone(hits["results"][0]["bm25_rank"])
+                self.assertIsNotNone(hits["results"][0]["semantic_rank"])
+                self.assertEqual(hits["results"][0]["hybrid_score"], round(
+                    1 / 61 + 1 / 62, 8
+                ))
 
     def test_hybrid_reranks_and_rejects_weak_neighbours(self):
         collection = FakeCollection()
