@@ -1,6 +1,6 @@
 # Contract Intelligence & Redlining Workbench
 
-An AI-assisted contract review prototype for procurement teams. It compares vendor agreement clauses with a procurement playbook, surfaces evidence-backed risks and helps reviewers prepare negotiation drafts while keeping legal decisions with people.
+An AI-assisted contract review application for procurement teams. It extracts vendor agreement clauses, uses ChromaDB hybrid retrieval to locate relevant evidence, compares that evidence with a procurement playbook, and helps reviewers prepare controlled negotiation drafts while keeping legal decisions with people.
 
 > **Track B prototype. Use synthetic or explicitly authorised documents only.** This application is not legal advice and does not approve contracts.
 
@@ -85,7 +85,7 @@ GEMINI_API_KEY=your_gemini_key
 GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-With neither key configured, select the explicitly labelled **deterministic demo** mode. It makes no AI provider calls.
+Live review requires a configured provider key. Without one, the application reports that live analysis is unavailable; the user-facing intake does not offer a simulated review mode.
 
 ### Start the app
 
@@ -93,12 +93,12 @@ With neither key configured, select the explicitly labelled **deterministic demo
 npm start
 ```
 
-Open [http://127.0.0.1:4317](http://127.0.0.1:4317). For a quick walkthrough, choose deterministic demo mode, load the Northwind sample and click **Analyse contract**. Start a new review for another run. Export the current report or draft before replacing a saved review.
+Open [http://127.0.0.1:4317](http://127.0.0.1:4317), configure a live provider key, upload an authorised contract and start the review. Export the current report or draft before replacing a saved review.
 
 ## Using the workbench
 
-1. Upload a synthetic DOCX, searchable PDF or TXT agreement, or load the supplied sample.
-2. Select the intended review/provider mode and run analysis.
+1. Upload an authorised DOCX, searchable PDF or TXT agreement.
+2. Select the configured live provider and run analysis.
 3. Open findings and inspect the source passage, page information, playbook rule, risk and confidence.
 4. Review and, if needed, edit the suggested negotiation wording.
 5. Accept, reject or escalate the finding. Save reviewer notes before navigating away.
@@ -174,7 +174,7 @@ Start the app with `npm start`, then run in a second terminal:
 node smoke.js
 ```
 
-This uses Playwright with an installed Chrome browser and exercises the deterministic review workflow.
+This uses Playwright with an installed Chrome browser and exercises the local review workflow.
 
 ### Optional OCR fixture tests
 
@@ -208,15 +208,15 @@ The repository includes a `render.yaml` blueprint for a Node web service.
 2. Use the settings in `render.yaml`: Node 24, `node server.js` start command and `/mode` health check.
 3. Add `GROQ_API_KEY` in Render environment settings. Add `GEMINI_API_KEY` only if using the optional fallback.
 4. Deploy the latest commit and wait for the service status to become **Live**.
-5. Open the public URL and test the mode endpoint and a synthetic sample review.
+5. Open the service URL and test the mode endpoint and a controlled contract review.
 
-Never commit secrets or place them in frontend JavaScript. The public demo accepts uploads without sign-in; anyone with the URL may consume configured provider quota. Add authentication, edge rate limiting and operational monitoring before production use.
+Never commit secrets or place them in frontend JavaScript. The current public service accepts uploads without sign-in; anyone with the URL may consume configured provider quota. Authentication, tenant isolation, durable audit storage, edge rate limiting and operational monitoring are still required before handling confidential production contracts.
 
 ## Security, privacy and limitations
 
 - Use synthetic or organisation-authorised documents only.
 - Live review sends relevant contract excerpts and playbook rules to configured AI providers.
-- Full extracted text, review decisions and notes are stored in browser localStorage. Downloaded exports also contain contract information; protect them and clear browser data after a demo.
+- Full extracted text, review decisions and notes are stored in browser localStorage. Downloaded exports also contain contract information; protect them and clear browser data after review.
 - Upload and extraction limits exist, but this prototype is not a hardened document-processing service.
 - OCR can misread scans, tables, multi-column layouts and page transitions. Verify source evidence against the original document.
 - English playbook checks are conservative patterns. They cannot establish legal adequacy or verify every model claim.
