@@ -32,30 +32,22 @@ const status = (f) =>
       : "Pending");
 function intake() {
   file = null;
-  main.innerHTML = `<section class="intake"><label>NEW REVIEW</label><h1>Analyse a vendor agreement</h1><p>Use a synthetic contract for this public demo. Review suggestions before accepting edits.</p>
+  main.innerHTML = `<section class="intake"><label>CONTRACT INTAKE</label><h1>Review a vendor agreement</h1><p>Upload an agreement to extract clauses, retrieve relevant evidence with ChromaDB and assess it against the selected playbook.</p>
 <article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>Searchable PDF, DOCX or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
-${button("Load Northwind sample", "sample", "sample")}
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
-<label>Analysis mode<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}${config.groqAvailable && config.gemini ? " · Gemini backup" : ""}</option>${config.openai ? '<option value="openai">OpenAI · legacy</option>' : ""}<option value="demo">Deterministic demo · no model calls</option></select></label>
+<label>Analysis provider<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}</option>${config.openai ? '<option value="openai">OpenAI</option>' : ""}</select></label>
 <p id="privacy"></p><p id="error" role="alert"></p>
-${button("Analyse contract", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
+${button("Start contract review", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
 </article></section>`;
   const update = () => {
     const provider = $("#provider");
     $("#mode").textContent = provider.selectedOptions[0].textContent;
     $("#privacy").textContent =
-      (provider.value === "demo"
-        ? "Local policy rules only. No AI calls."
-        : provider.value === "openai"
-          ? "Live mode sends extracted text to OpenAI."
-          : "Live mode sends selected passages to " +
-            (config.groqAvailable ? "GroqCloud" : "Gemini") +
-            (config.gemini && config.groqAvailable
-              ? " and, on failure, Gemini"
-              : "") +
-            ". Local rules take over if AI is unavailable.") +
-      " Use sample data. Only the latest review is saved in this browser.";
+      (provider.value === "openai"
+        ? "Selected contract passages are sent to OpenAI for analysis."
+        : "Selected contract passages are sent to the configured live AI provider.") +
+      " ChromaDB performs local semantic retrieval; policy rules and source validation remain authoritative. Review all suggested changes before use.";
   };
   $("#provider").onchange = update;
   update();
