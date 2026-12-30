@@ -58,14 +58,12 @@ ${button("Start contract review", "analyse", "primary")} ${r ? button("Resume re
     choose(e.dataTransfer.files[0]);
   };
 }
-function choose(f, sample = false) {
+function choose(f) {
   file = f;
   $("#error").textContent = "";
   $(".drop strong").textContent = f?.name || "Choose a contract";
-  $("#name").value = sample
-    ? "Vendor Services Agreement"
-    : f?.name.replace(/\.[^.]+$/, "") || "";
-  $("#vendor").value = sample ? "Northwind Vendor Solutions Pvt. Ltd." : "";
+  $("#name").value = f?.name.replace(/\.[^.]+$/, "") || "";
+  $("#vendor").value = "";
   if (!f?.size || f.size > 3000000 || !/\.(pdf|docx|txt)$/i.test(f.name)) {
     file = null;
     $("#error").textContent = "Choose a nonempty PDF, DOCX or TXT file up to 3 MB.";
@@ -381,11 +379,6 @@ main.onclick = async (e) => {
     }
   }
   try {
-    if (k === "sample") {
-      const res = await fetch("/sample.txt");
-      if (!res.ok) throw Error("Sample unavailable");
-      return choose(new File([await res.blob()], "Northwind.txt"), true);
-    }
     if (k === "analyse") {
       const began = Date.now();
       const timer = setInterval(() => {
@@ -393,9 +386,7 @@ main.onclick = async (e) => {
           "Analysis in progress · " +
           Math.floor((Date.now() - began) / 1000) +
           "s · " +
-          ($("#provider").value === "demo"
-            ? "Checking local rules"
-            : "Live analysis may take a few minutes.");
+          "Live analysis may take a few minutes.";
       }, 1000);
       try {
         return await analyse();
