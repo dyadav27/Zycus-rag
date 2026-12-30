@@ -9,5 +9,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24.19.0"
+      - key: RAG_ENABLED
+        value: "true"
       - key: RAG_TIMEOUT_MS
         value: "300000"
