@@ -68,8 +68,8 @@ class RetrievalUnitTests(unittest.TestCase):
         self.assertTrue(all(len(chunk) <= 500 for chunk in chunks))
         self.assertIn(chunks[0][-80:], chunks[1])
 
-    def test_lexical_score_prefers_matching_clause(self):
-        scores = _lexical_scores(
+    def test_bm25_score_prefers_matching_clause(self):
+        scores = _bm25_scores(
             "limitation liability aggregate cap",
             [
                 "The supplier shall maintain insurance coverage.",
