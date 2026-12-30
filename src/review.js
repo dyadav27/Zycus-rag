@@ -7,7 +7,6 @@ function validate(text, f) {
   const refs = matches.map((match) => match.ref);
   if (
     f.policy !== retrieve(f.id) ||
-    (f.original && !text.includes(f.original)) ||
     (f.quote && !f.original.includes(f.quote)) ||
     (f.original &&
       (!matches.length ||
