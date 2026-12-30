@@ -2,6 +2,13 @@
 
 ## Release checks
 
+Render served application commit `735e751` at [the public workbench](https://zycus-rag.onrender.com).
+Chrome uploaded the fictional Harbor TXT in demo mode. It verified the section 1
+review hold and the exact section 3 payment highlight and replacement. The
+deployed app and Lens scripts matched the local build after line-ending
+normalization. DOCX, PDF, TXT and all 24 vector shortlist and page checks
+passed locally. The public check did not invoke the AI provider.
+
 The local run passed 71 Node tests with OCR and 57 Python tests. Chrome
 verified the PDF OCR case, clause navigation, formatting, reassessment and
 report download. The live Groq workflow entered cooldown during extraction.

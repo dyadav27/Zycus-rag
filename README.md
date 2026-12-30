@@ -341,7 +341,7 @@ Set `TEST_OCR=1` with Tesseract installed for the OCR fixtures.
 
 ## Submission guide
 
-Open [the demo](docs/demo.html) locally with the docs folder intact. Use the
+Download the [PowerPoint presentation](docs/Track-B.pptx) or open [the demo](docs/demo.html) locally with the docs folder intact. Use the
 arrow keys to advance. See [architecture](docs/rag-architecture.md) and
 [verification](docs/verification.md) for the implementation and limits.
 
