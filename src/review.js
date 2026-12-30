@@ -3,10 +3,25 @@ const { topics, retrieve, locate, assess } = require("./policy");
 const { ask, check } = require("./model");
 const { retrieveContract } = require("./rag");
 function validate(text, f) {
+  const matches = Array.isArray(f.sourceMatches) ? f.sourceMatches : [];
+  const refs = matches.map((match) => match.ref);
   if (
     f.policy !== retrieve(f.id) ||
     (f.original && !text.includes(f.original)) ||
-    (f.quote && !f.original.includes(f.quote))
+    (f.quote && !f.original.includes(f.quote)) ||
+    (f.original &&
+      (!matches.length ||
+        matches.map((match) => match.text).join("\\n\\n") !== f.original ||
+        matches.some(
+          (match) =>
+            !match.ref ||
+            !Number.isInteger(match.offset) ||
+            match.offset < 0 ||
+            !match.text ||
+            text.slice(match.offset, match.offset + match.text.length) !==
+              match.text,
+        ))) ||
+    f.ref !== (refs.join(", ") || "—")
   )
     return false;
   if (f.live)
