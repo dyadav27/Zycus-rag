@@ -114,3 +114,35 @@ test("ambiguous duplicate matches retain separate source passages and exact quot
   a.ok(f.sourceQuote || f.sourceMatches.some((m) => m.text.includes("indemnif")));
   a.equal(f.edit, "");
 });
+
+test("source evidence references must resolve to exact original document spans", async () => {
+  const f = await get("payment");
+  a.ok(validate(sample, f));
+
+  const badOffset = structuredClone(f);
+  badOffset.sourceMatches[0].offset += 1;
+  a.equal(validate(sample, badOffset), false);
+
+  const badText = structuredClone(f);
+  badText.sourceMatches[0].text += " invented";
+  a.equal(validate(sample, badText), false);
+
+  const badRef = structuredClone(f);
+  badRef.sourceMatches[0].ref = "§999";
+  a.equal(validate(sample, badRef), false);
+
+  const badAggregate = structuredClone(f);
+  badAggregate.original += " Unsupported passage.";
+  a.equal(validate(sample, badAggregate), false);
+});
+
+test("every source passage in a multi-match finding is independently traceable", async () => {
+  const duplicate = sample + "\\n\\n" +
+    "8. Additional indemnification\\nVendor shall indemnify Customer against third-party claims.";
+  const f = await get("indemnity", duplicate);
+  a.equal(f.status, "Ambiguous");
+  a.ok(validate(duplicate, f));
+  const tampered = structuredClone(f);
+  tampered.sourceMatches[1].offset += 2;
+  a.equal(validate(duplicate, tampered), false);
+});
