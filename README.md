@@ -41,7 +41,7 @@ The model does not directly decide what enters the draft. Application code resol
 | Web app | Node.js, HTML, CSS, browser JavaScript |
 | Document parsing | Mammoth (DOCX), pdf-parse (PDF), UTF-8 text |
 | AI | Groq primary; optional Google Gemini fallback |
-| Validation | Python worker and independent rule/scope checks |
+| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, lexical + semantic rank fusion |\n| Validation | Python worker and independent rule/scope checks |
 | OCR | Optional Tesseract; optional PaddleOCR path |
 | Review state | Browser localStorage |
 | Hosting | Render |
@@ -102,6 +102,21 @@ Open [http://127.0.0.1:4317](http://127.0.0.1:4317). For a quick walkthrough, ch
 4. Review and, if needed, edit the suggested negotiation wording.
 5. Accept, reject or escalate the finding. Save reviewer notes before navigating away.
 6. Export the working draft and review report.
+
+## ChromaDB retrieval architecture
+
+The review pipeline now uses **ChromaDB as its vector database**:
+
+1. The uploaded contract is parsed into source-addressable sections (the same section references used by the review UI).
+2. Each section is chunked with bounded overlap and indexed in a local persistent ChromaDB collection.
+3. Chroma's built-in ONNX MiniLM embedding function creates and queries dense vectors locally; no hosted embedding API or PyTorch model is required.
+4. For each playbook topic, the app retrieves the most relevant sections from ChromaDB and combines semantic rank with lexical query coverage using reciprocal-rank fusion.
+5. Retrieved source references prioritize evidence supplied to the extraction model. Existing deterministic topic matching, policy assessment, quote verification and Python redline validation remain authoritative. Vector similarity never marks a clause compliant or non-compliant.
+6. The document's Chroma records are deleted after retrieval. If ChromaDB or its embedding model is unavailable, the existing review flow continues and reports the RAG fallback reason.
+
+The database path defaults to `.rag/chroma` and can be changed with `RAG_DB_PATH`. The collection name can be changed with `RAG_COLLECTION`. The first RAG request may download Chroma's default ONNX embedding model, so allow additional startup time and outbound network access on first use.
+
+Install the RAG dependency with `pip install -r requirements-rag.txt`. The Render build command installs it automatically. The current implementation uses local per-review indexing rather than a long-lived shared contract corpus; this avoids retaining uploaded contract chunks between reviews.
 
 ## AI providers and safeguards
 
