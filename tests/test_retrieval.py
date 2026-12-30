@@ -138,6 +138,26 @@ class RetrievalUnitTests(unittest.TestCase):
                 self.assertEqual(hits[0]["source_ref"], "limit")
                 self.assertNotIn("other", [hit["source_ref"] for hit in hits])
 
+    def test_filter_keeps_distinct_paraphrase_and_exact_hit(self):
+        collection = FakeCollection()
+        with patch("rag.engine._collection", return_value=collection):
+            index_sections([
+                {"ref": "paraphrase", "text": "Total responsibility cannot exceed service charges."},
+                {"ref": "insurance", "text": "Carry public liability insurance."},
+                {"ref": "exact", "text": "Aggregate liability cap applies to each claim."},
+            ], document_id="contract")
+            original = collection.query
+
+            def ranked(**kwargs):
+                result = original(**kwargs)
+                result["distances"] = [[0.35, 0.68, 0.9]]
+                return result
+
+            with patch.object(collection, "query", ranked):
+                result = retrieve("aggregate liability cap", document_id="contract")
+                self.assertEqual({h["source_ref"] for h in result["results"]},
+                                 {"paraphrase", "exact"})
+
     def test_empty_query_is_safe_without_vector_dependencies(self):
         result = retrieve("   ")
         self.assertEqual(result["results"], [])

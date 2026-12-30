@@ -136,8 +136,6 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
             where=where, include=["documents", "metadatas", "distances"],
         )
         dense_ids = (dense.get("ids") or [[]])[0]
-        dense_docs = (dense.get("documents") or [[]])[0]
-        dense_metas = (dense.get("metadatas") or [[]])[0]
         distances = (dense.get("distances") or [[]])[0]
         dense_ranks = {identifier: rank for rank, identifier in enumerate(dense_ids, start=1)}
 
@@ -149,6 +147,12 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         dense_index = {identifier: i for i, identifier in enumerate(dense_ids)}
         # Reciprocal Rank Fusion avoids comparing incompatible BM25 and cosine
         # score scales. A small constant dampens rank differences near the top.
+        # RRF ranks are close even for weak neighbours. Check relevance
+        # within each channel before fusion, keeping the original ranks.
+        best_similarity = max((1 - float(d) for d in distances), default=0)
+        semantic_floor = min(0.50, max(0.42, 0.75 * best_similarity))
+        best_bm25 = max(bm25)
+        query_terms = set(_tokens(query))
         rrf_constant = 60
         results = []
         for identifier, (doc, meta) in corpus_by_id.items():
@@ -159,10 +163,17 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
             if dense_rank is not None:
                 distance_index = dense_index[identifier]
                 similarity = 1.0 - float(distances[distance_index])
-            # Keep genuinely semantic matches and exact lexical matches, but
-            # reject chunks with neither useful semantic nor keyword evidence.
-            if similarity < 0.42 and bm25_score <= 0:
-                continue
+            if similarity < semantic_floor:
+                if bm25_score <= 0:
+                    continue
+                matched = len(query_terms.intersection(_tokens(doc)))
+                # Preserve exact keyword searches even if dense search misses
+                # them. For partial matches require corroborating evidence.
+                exact = matched == len(query_terms)
+                strong_keywords = matched >= 2 and bm25_score >= 0.8 * best_bm25
+                supported = similarity >= 0.30 and similarity >= 0.75 * best_similarity
+                if not (exact or strong_keywords or supported):
+                    continue
             rrf_score = (
                 (1.0 / (rrf_constant + dense_rank) if dense_rank else 0.0)
                 + (1.0 / (rrf_constant + bm25_rank) if bm25_rank else 0.0)
