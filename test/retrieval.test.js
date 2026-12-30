@@ -72,3 +72,32 @@ test("HTTP differentiates application limit, provider 429 and concurrent review"
   a.deepEqual(await next, [503, "PROVIDER_FAILURE"]);
   a.deepEqual(await post(), [429, "APP_RATE_LIMIT"]);
 });
+
+test("ChromaDB topic references constrain Groq extraction candidates", async () => {
+  const selectedText = "Payment shall be made within thirty days.";
+  const unrelatedText = "The supplier shall maintain insurance coverage.";
+  const model = session(async (job) => {
+    a.equal(job.stage, "extraction");
+    a.deepEqual(job.input.options.payment, ["§9"]);
+    a.deepEqual(job.input.clauses.map((clause) => clause.ref), ["§9"]);
+    return {
+      rows: { payment: { ref: "§9" } },
+      sources: { payment: "GroqCloud" },
+      model: "mock",
+    };
+  });
+  const result = await model(
+    "Select payment evidence.",
+    {
+      clauses: [
+        { ref: "§1", text: unrelatedText },
+        { ref: "§9", text: selectedText },
+      ],
+      names: { payment: "Payment terms" },
+      options: { payment: ["§9"] },
+    },
+    ["payment"],
+    ["quote"],
+  );
+  a.equal(result.payment.quote, selectedText);
+});
