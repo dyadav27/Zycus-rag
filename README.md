@@ -59,7 +59,7 @@ The model does not directly decide what enters the draft. Application code resol
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-rag.txt
 npm ci
 ```
 
@@ -67,7 +67,7 @@ npm ci
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt -r requirements-rag.txt
 npm ci
 ```
 
