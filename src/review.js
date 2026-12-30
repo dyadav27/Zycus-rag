@@ -154,25 +154,26 @@ async function review(text, model, pages = []) {
       if (item.source_ref && !ragRefs.has(item.source_ref)) ragRefs.set(item.source_ref, item.hybrid_score);
     }
   }
-  const rankedClauses = [...clauses].sort((a, b) =>
-    (ragRefs.get(b.ref) ?? -1) - (ragRefs.get(a.ref) ?? -1)
-  );
-  const retrievalOptions = rag.available
-    ? Object.fromEntries(ids.map((id) => [id, [...new Set([
-        ...(rag.topics?.[id]?.results || []).map((item) => item.source_ref).filter(Boolean),
-        ...locate(clauses, id).map((item) => item.ref),
-      ])]]))
-    : undefined;
+  const retrievalOptions = Object.fromEntries(ids.map((id) => [id, [...new Set([
+    ...(rag.topics?.[id]?.results || []).map((item) => item.source_ref).filter(Boolean),
+    ...locate(clauses, id).map((item) => item.ref),
+  ])]]));
+  // Only send the union of Chroma-retrieved and deterministic-match sections
+  // to the model. This makes retrieval materially constrain the evidence set.
+  const selectedRefs = new Set(Object.values(retrievalOptions).flat());
+  const candidateClauses = rag.available
+    ? clauses.filter((clause) => selectedRefs.has(clause.ref))
+    : clauses;
   const extracted = model
     ? check(
         await model(
           "Locate each topic. Copy a short exact quote from a single section or return empty string if absent.",
           {
-            clauses: rankedClauses
+            clauses: candidateClauses
               .filter((c) => !c.pages.some((p) => p.uncertain))
               .map(({ text, ref }) => ({ text, ref })),
             names,
-            ...(retrievalOptions ? { options: retrievalOptions } : {}),
+            options: retrievalOptions,
           },
           ids,
           ["quote"],
