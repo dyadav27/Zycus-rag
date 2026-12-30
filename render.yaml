@@ -3,9 +3,13 @@ services:
     name: contract-redlining-workbench
     runtime: node
     plan: free
-    buildCommand: npm ci --omit=dev && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+    buildCommand: npm ci --omit=dev && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt -r requirements-rag.txt
     startCommand: node server.js
     healthCheckPath: /mode
     envVars:
       - key: NODE_VERSION
         value: "24.19.0"
+      - key: HF_HUB_DISABLE_PROGRESS_BARS
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"
