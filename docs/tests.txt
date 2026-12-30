@@ -1,0 +1,165 @@
+
+> zycuss@1.0.0 test
+> node --test
+
+✔ public access fails closed (1.895ms)
+✔ reject malformed and oversized uploads (0.3741ms)
+✔ six reviews per minute per peer (0.3022ms)
+✔ HTTP invalid upload and missing key (650.3019ms)
+✔ provider outage is visible and preserves conservative sample decisions (9.1727ms)
+✔ repeated source text cannot receive an automatic replacement (0.7956ms)
+✔ one correction for an invalid assessment cannot bypass a hold (1.3221ms)
+✔ Mammoth still reads DOCX (17.149ms)
+✔ weak and digital text detection (0.8178ms)
+✔ low-confidence evidence cannot be edited (3.568ms)
+▶ synthetic PDFs with real Tesseract
+  ✔ disabled scans keep digital page and surface a warning (62.3822ms)
+digital [
+  [
+    'Digital PDF',
+    undefined,
+    undefined,
+    '1. Termination. Either party may terminate for convenience\n' +
+      "upon 7 days' written notice."
+  ]
+]
+  ✔ auto fallback with isolated temporary directory (1192.9614ms)
+  ✔ digital (4.0321ms)
+scan [
+  [
+    'Tesseract',
+    96.42,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ scan (720.6621ms)
+mixed [
+  [
+    'Digital PDF',
+    undefined,
+    undefined,
+    '1. Termination. Either party may terminate for convenience\n' +
+      "upon 7 days' written notice."
+  ],
+  [
+    'Tesseract',
+    96.42,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ mixed (768.884ms)
+rotated [
+  [
+    'Tesseract',
+    96.19,
+    270,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ rotated (1286.8749ms)
+contrast [
+  [
+    'Tesseract',
+    96.35,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.'
+  ]
+]
+  ✔ contrast (917.3202ms)
+table [
+  [
+    'Tesseract',
+    96.4,
+    0,
+    '2. Fees and Payment\n' +
+      'Customer shall pay all invoiced amounts\n' +
+      'within 15 days of receipt.\n' +
+      'Description\tAmount\n' +
+      'Services\t500'
+  ]
+]
+  ✔ table (886.2519ms)
+✔ synthetic PDFs with real Tesseract (6375.8251ms)
+✔ confidence, coverage and escalation (5.5744ms)
+✔ Groq calls receive no prewritten verdict or edit and can recommend Net 45 (6.0336ms)
+✔ Northwind recall for all seven rules and damages (3.3047ms)
+✔ large source and unrelated sections stay out of extraction (3.6424ms)
+✔ HTTP differentiates application limit, provider 429 and concurrent review (118.6725ms)
+✔ 7 rules and 8 sections (5.2118ms)
+✔ termination (0.9667ms)
+✔ renewal (0.5691ms)
+✔ payment (0.464ms)
+✔ data (0.4785ms)
+✔ indemnity (0.4202ms)
+✔ cap (0.5171ms)
+✔ law (0.3946ms)
+✔ damages (0.488ms)
+✔ isolate agreement despite introductory title mention (1.1369ms)
+✔ invalid uploads (0.976ms)
+✔ missing and compliant (1.2849ms)
+✔ model errors and incomplete responses (0.8705ms)
+✔ second model stage vetoes ungrounded language (1.6184ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7241.7205
+test_sample_all_topics (test_draft_transport.RedlineTransport.test_sample_all_topics) ... ok
+test_batch_retained (test_gemini.Gemini.test_batch_retained) ... ok
+test_gemini_quota (test_gemini.Gemini.test_gemini_quota) ... ok
+test_google_only (test_gemini.Gemini.test_google_only) ... ok
+test_invalid_draft (test_gemini.Gemini.test_invalid_draft) ... ok
+test_malformed (test_gemini.Gemini.test_malformed) ... ok
+test_missing_keys (test_gemini.Gemini.test_missing_keys) ... ok
+test_outage (test_gemini.Gemini.test_outage) ... ok
+test_primary (test_gemini.Gemini.test_primary) ... ok
+test_rate (test_gemini.Gemini.test_rate) ... ok
+test_retry (test_gemini.Gemini.test_retry) ... ok
+test_timeout (test_gemini.Gemini.test_timeout) ... ok
+test_valid_json (test_gemini.Gemini.test_valid_json) ... ok
+test_missing_executable (test_ocr.Safety.test_missing_executable) ... ok
+test_missing_paddle (test_ocr.Safety.test_missing_paddle) ... ok
+test_visible_fallback_no_files (test_ocr.Safety.test_visible_fallback_no_files) ... ok
+test_bad_draft (test_provider.Provider.test_bad_draft) ... ok
+test_invalid (test_provider.Provider.test_invalid) ... ok
+test_json_mode (test_provider.Provider.test_json_mode) ... ok
+test_key (test_provider.Provider.test_key) ... ok
+test_rate (test_provider.Provider.test_rate) ... ok
+test_secondary (test_provider.Provider.test_secondary) ... ok
+test_status (test_provider.Provider.test_status) ... ok
+test_timeout (test_provider.Provider.test_timeout) ... ok
+test_batches (test_quota.Quota.test_batches) ... ok
+test_headers (test_quota.Quota.test_headers) ... ok
+test_oversize_never_sent (test_quota.Quota.test_oversize_never_sent) ... ok
+test_rate_no_model_switch (test_quota.Quota.test_rate_no_model_switch) ... ok
+test_usage (test_quota.Quota.test_usage) ... ok
+test_window (test_quota.Quota.test_window) ... ok
+test_bad_passage (test_validation.Checks.test_bad_passage) ... ok
+test_compliance (test_validation.Checks.test_compliance) ... ok
+test_deviation (test_validation.Checks.test_deviation) ... ok
+test_different_valid_terms (test_validation.Checks.test_different_valid_terms) ... ok
+test_draft_scope (test_validation.Checks.test_draft_scope) ... ok
+test_ownership (test_validation.Checks.test_ownership) ... ok
+test_punctuation (test_validation.Checks.test_punctuation) ... ok
+test_reciprocal (test_validation.Checks.test_reciprocal) ... ok
+test_renewal (test_validation.Checks.test_renewal) ... ok
+test_uncertain (test_validation.Checks.test_uncertain) ... ok
+test_unsupported (test_validation.Checks.test_unsupported) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 2.081s
+
+OK

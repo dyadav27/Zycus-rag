@@ -1,1 +1,12 @@
-.venv/\n__pycache__/\n*.py[cod]\n.rag/\nchroma/\n.env\n
+node_modules/
+.env
+*.log
+
+.venv/
+__pycache__/
+
+.env.*
+!.env.example
+
+.groq-budget.sqlite*
+.venv-paddle/
