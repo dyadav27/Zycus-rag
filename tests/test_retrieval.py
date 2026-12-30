@@ -1,6 +1,42 @@
 import unittest
+from unittest.mock import patch
 
-from rag.engine import _lexical_scores, chunk_text, retrieve
+from rag.engine import (
+    _lexical_scores,
+    chunk_text,
+    delete_document,
+    index_sections,
+    retrieve,
+)
+
+
+class FakeCollection:
+    def __init__(self):
+        self.rows = {}
+
+    def delete(self, where):
+        self.rows = {
+            key: row for key, row in self.rows.items()
+            if row[2].get("document_id") != where["document_id"]
+        }
+
+    def upsert(self, ids, documents, metadatas):
+        for key, doc, meta in zip(ids, documents, metadatas):
+            self.rows[key] = (doc, meta, meta)
+
+    def count(self):
+        return len(self.rows)
+
+    def query(self, query_texts, n_results, where, include):
+        rows = [
+            (doc, meta) for doc, meta, _ in self.rows.values()
+            if not where or meta.get("document_id") == where["document_id"]
+        ][:n_results]
+        return {
+            "documents": [[row[0] for row in rows]],
+            "metadatas": [[row[1] for row in rows]],
+            "distances": [[0.1 + i * 0.01 for i in range(len(rows))]],
+        }
 
 
 class RetrievalUnitTests(unittest.TestCase):
@@ -35,6 +71,23 @@ class RetrievalUnitTests(unittest.TestCase):
         self.assertEqual(result["results"], [])
         self.assertFalse(result["fallback"])
         self.assertEqual(result["reason"], "empty_query")
+
+    def test_index_retrieve_and_delete_are_document_scoped(self):
+        collection = FakeCollection()
+        sections = [
+            {"ref": "§1", "text": "The aggregate liability cap is limited to twelve months.", "pages": [{"page": 2}]},
+            {"ref": "§2", "text": "Invoices are payable within thirty days.", "pages": [{"page": 3}]},
+        ]
+        with patch("rag.engine._collection", return_value=collection):
+            count = index_sections(sections, document_id="doc-a", source_name="sample.docx")
+            self.assertEqual(count, 2)
+            result = retrieve("liability cap", document_id="doc-a", top_k=2)
+            self.assertFalse(result["fallback"])
+            self.assertEqual(result["results"][0]["source_ref"], "§1")
+            self.assertEqual(result["results"][0]["pages"], "2")
+            self.assertEqual(retrieve("invoice", document_id="doc-b")["results"], [])
+            delete_document("doc-a")
+            self.assertEqual(collection.count(), 0)
 
 
 if __name__ == "__main__":
