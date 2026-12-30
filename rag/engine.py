@@ -8,7 +8,6 @@ from typing import Any
 
 DB_PATH = Path(os.getenv("RAG_DB_PATH", ".rag/chroma"))
 COLLECTION = os.getenv("RAG_COLLECTION", "contract_chunks")
-MODEL_NAME = os.getenv("RAG_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 
 def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
@@ -16,14 +15,11 @@ def _tokens(text: str) -> list[str]:
 @lru_cache(maxsize=1)
 def _collection():
     import chromadb
-    from sentence_transformers import SentenceTransformer
     DB_PATH.mkdir(parents=True, exist_ok=True)
     client = chromadb.PersistentClient(path=str(DB_PATH))
-    model = SentenceTransformer(MODEL_NAME)
-    class Encoder:
-        def __call__(self, input):
-            return model.encode(input, normalize_embeddings=True).tolist()
-    return client.get_or_create_collection(name=COLLECTION, metadata={"hnsw:space": "cosine"}), Encoder()
+    # Chroma's built-in ONNX MiniLM embedding function keeps embeddings local
+    # and avoids downloading/loading the much heavier PyTorch stack.
+    return client.get_or_create_collection(name=COLLECTION, metadata={"hnsw:space": "cosine"})
 
 def chunk_text(text: str, *, max_chars: int = 1100, overlap: int = 160) -> list[str]:
     """Bounded overlapping chunks, preferring paragraph/sentence boundaries."""
@@ -47,7 +43,7 @@ def chunk_text(text: str, *, max_chars: int = 1100, overlap: int = 160) -> list[
 def index_sections(sections: list[dict[str, Any]], *, document_id: str, source_name: str = "uploaded contract") -> int:
     """Replace the document's Chroma records with source-addressable section chunks."""
     if not document_id: raise ValueError("document_id is required")
-    collection, encoder = _collection()
+    collection = _collection()
     collection.delete(where={"document_id": document_id})
     records = []
     for section in sections:
@@ -61,7 +57,7 @@ def index_sections(sections: list[dict[str, Any]], *, document_id: str, source_n
             records.append((f"{document_id}:{digest}", chunk, metadata))
     if not records: return 0
     ids, docs, metas = [r[0] for r in records], [r[1] for r in records], [r[2] for r in records]
-    collection.upsert(ids=ids, documents=docs, metadatas=metas, embeddings=encoder(docs))
+    collection.upsert(ids=ids, documents=docs, metadatas=metas)
     return len(records)
 
 def _lexical_scores(query: str, docs: list[str]) -> list[float]:
@@ -85,7 +81,7 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         where = {"document_id": document_id} if document_id else None
         count = collection.count()
         if count == 0: return {"results": [], "fallback": True, "reason": "empty_index"}
-        response = collection.query(query_embeddings=encoder([query]), n_results=min(max(top_k * 4, 12), count), where=where, include=["documents", "metadatas", "distances"])
+        response = collection.query(query_texts=[query], n_results=min(max(top_k * 4, 12), count), where=where, include=["documents", "metadatas", "distances"])
         docs = (response.get("documents") or [[]])[0]
         metas = (response.get("metadatas") or [[]])[0]
         distances = (response.get("distances") or [[]])[0]
