@@ -13,8 +13,11 @@ test("provider outage is visible and preserves conservative sample decisions", a
   assert.ok(r.localFallback);
   assert.match(r.mode,/Deterministic fallback/);
   assert.equal(r.findings.filter(f=>f.edit).length,5);
-  for(const id of ["cap","law","damages"]){
-    const f=r.findings.find(f=>f.id===id);
+  const cap = r.findings.find(f=>f.id === "cap");
+  assert.equal(cap.status, "Compliant");
+  assert.ok(!cap.edit);
+  for (const id of ["law", "damages"]) {
+    const f = r.findings.find(f => f.id === id);
     assert.ok(!f.edit && f.escalate);
   }
 });
