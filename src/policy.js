@@ -174,9 +174,9 @@ function assess(id, s, policy) {
       );
     if (
       (id === "indemnity" &&
-        /each party shall indemnify the other/i.test(s) &&
+        /each\s+party\s+shall\s+indemnify\s+the\s+other/i.test(s) &&
         !/\b(no|except|unless)\b/i.test(s)) ||
-      (id === "data" && s.includes(drafts.data))
+      (id === "data" && s.replace(/\s+/g, " ").includes(drafts.data))
     )
       return result("Compliant", "Express language matches the rule.", s);
     return unclear("Confirm the parties, scope and exceptions.");

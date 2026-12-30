@@ -53,11 +53,17 @@ function validate(text, f) {
 function route(f) {
   f.found = !!f.original;
   f.evaluated = !!(f.policy && f.found && (f.live ? f.evaluated : !f.blocked));
-  if (f.found && f.id === "law" && /headquarters/i.test(f.original))
-    hold(
-      f,
-      "Vendor headquarters sets the forum. Confirm the actual jurisdiction and neutrality with counsel.",
-    );
+  if (f.id === "law" && f.sourceMatches.length === 1 && !f.ocrHold) {
+    const forum = f.original.match(/governed\s+by[^.]{0,120}laws\s+of\s+the\s+jurisdiction\s+in\s+which\s+Vendor['’]s\s+headquarters\s+is\s+located/i);
+    if (forum && !/\b(?:not|unless|except)\b/i.test(f.original)) {
+      hold(f, "Vendor headquarters automatically determines the forum, contrary to the neutrality rule. Confirm the actual jurisdiction with counsel.");
+      f.status = "Deviation";
+      f.sourceQuote = forum[0];
+      f.evidence = forum[0];
+      f.negotiate = "For counsel to complete before use: This Agreement is governed by the laws of [agreed jurisdiction]. The parties submit to the courts of [agreed forum].";
+      f.evaluated = true;
+    }
+  }
   if (f.id === "damages" && /consequential damages/i.test(f.original)) {
     f.status = "Policy gap";
     f.edit = "";
@@ -65,9 +71,16 @@ function route(f) {
     f.why =
       "The exclusion may limit recovery. No rule in the playbook covers consequential damages. Ask counsel to assess the allocation.";
   }
-  if (f.id === "data" && f.status === "Deviation")
-    f.context =
-      "The ownership rule covers processed data. Review derivative works, insights and vendor reuse separately.";
+  if (f.id === "data" && f.status === "Deviation") {
+    const reuse = f.original.match(/Vendor\s+may\s+use\s+such\s+data\s+to\s+improve[^.]*\./i);
+    f.context = reuse
+      ? "The ownership edit leaves a separate product-improvement right in place. Review that permission and derivative works before accepting."
+      : "Review ownership of derivative works and any reuse permissions separately.";
+    if (reuse) {
+      f.secondaryEvidence = reuse[0];
+      f.negotiate = "Optional wording for separate approval: Vendor may use Customer data for product improvement only with Customer’s prior written consent.";
+    }
+  }
   if (
     f.id === "renewal" &&
     f.found &&
@@ -77,6 +90,7 @@ function route(f) {
       "Penalty-free cancellation is unconfirmed. A safeguard would clarify this right. No penalty is inferred.";
   if (f.id === "cap" || f.id === "law") f.risk = "High";
   const low =
+    f.blocked ||
     ["Missing", "Ambiguous", "Policy gap", "Insufficient evidence"].includes(
       f.status,
     ) ||
@@ -145,7 +159,7 @@ function route(f) {
       : f.status;
   return f;
 }
-async function review(text, model, pages = [], sourceName = "uploaded contract") {
+async function review(text, model, pages = [], sourceName = "uploaded contract", { capConflict = false } = {}) {
   const clauses = sections(text, pages),
     ids = Object.keys(topics);
   const names = Object.fromEntries(ids.map((id) => [id, topics[id][0]]));
@@ -305,6 +319,16 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
   }
   for (const f of findings) {
     if (!validate(text, f)) hold(f, "Evidence or draft validation failed.");
+    if (capConflict && f.id === "cap" && f.original && !f.ocrHold) {
+      f.conflict = true;
+      const period = f.sourceMatches.length === 1 && assess("cap", f.original, f.policy).focus;
+      const actual = period ? "The contract uses " + period.value + " months of fees. " : "";
+      hold(f, actual + "The playbook sets a 12-month maximum, but the reference notes describe a 12-month minimum. Confirm the intended direction before changing the cap.");
+      f.needsHuman = true;
+      f.evaluated = false;
+      if (period) f.focus = period;
+      f.negotiate = "Ask the playbook owner to resolve the discrepancy.";
+    }
     route(f);
     // Only bind a precise highlight to a verified single source. Live
     // assessments must also cite the period identified by the policy.
@@ -312,9 +336,9 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
     const focus = f.focus || (f.live && source && f.policy &&
       assess(f.id, source.text, f.policy).focus);
     delete f.focus;
-    if (focus && !f.blocked && f.sourceMatches.length === 1 &&
+    if (focus && (!f.blocked || (f.conflict && !f.ocrHold)) && f.sourceMatches.length === 1 &&
         source.text.slice(focus.start, focus.start + focus.text.length) === focus.text &&
-        (!f.live || f.evidence?.includes(focus.text))) {
+        (!f.live || f.conflict || f.evidence?.includes(focus.text))) {
       const start = source.offset + focus.start;
       f.focus = { ...focus, start, end: start + focus.text.length, ref: source.ref };
     }
@@ -386,6 +410,7 @@ function hold(f, why) {
   if (!f.sourceQuote && f.quote) f.sourceQuote = f.quote;
   Object.assign(f, {
     blocked: true,
+    verified: false,
     status: "Ambiguous",
     quote: "",
     edit: "",

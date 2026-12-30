@@ -96,7 +96,7 @@ const serve = http.createServer(async (req, res) => {
       chunks.push(chunk);
     }
     const documentName = decodeURIComponent(req.headers["x-document"]);
-    const { text, pages } = await document(
+    const { text, pages, capConflict } = await document(
       documentName,
       Buffer.concat(chunks),
     );
@@ -118,6 +118,7 @@ const serve = http.createServer(async (req, res) => {
           : null,
       pages,
       documentName,
+      { capConflict },
     );
     send(200, { ...result, text });
   } catch (e) {

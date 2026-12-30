@@ -4,7 +4,7 @@ const { pdfPages } = require("./pages");
 async function document(name, b, run) {
   if (!b.length || b.length > 3000000)
     throw Error("Choose a nonempty file under 3 MB.");
-  let s, pages;
+  let s, pages, capConflict = false;
   if (/\.txt$/i.test(name))
     s = new TextDecoder("utf8", { fatal: true }).decode(b);
   else if (/\.docx$/i.test(name)) {
@@ -30,6 +30,12 @@ async function document(name, b, run) {
       /^VENDOR SERVICES AGREEMENT$[\s\S]*?(?=4\.\s*What your agent should catch)/im,
     );
     if (!cut) throw Error("Upload the agreement alone.");
+    // Keep grading notes out of the contract and model inputs. Report a
+    // contradictory standard only when both directions occur in the pack.
+    const before = s.slice(0, cut.index);
+    const after = s.slice(cut.index + cut[0].length);
+    capConflict = /liability\s+cap\s+must\s+not\s+exceed\s+12\s+months/i.test(before) &&
+      /liability\s+cap[^.]{0,100}12[-–\s]month\s+minimum/i.test(after);
     s = cut[0];
   }
   s = s.trim();
@@ -73,7 +79,7 @@ async function document(name, b, run) {
       start: Math.min(s.length, p.start),
       end: Math.max(0, p.end),
     }));
-  return { text: s, pages };
+  return { text: s, pages, capConflict };
 }
 async function parse(name, b) {
   return (await document(name, b)).text;

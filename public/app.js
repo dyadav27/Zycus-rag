@@ -275,8 +275,9 @@ function render() {
         `<button class="row" data-action="f${i}"><span>${esc(f.ref)} &nbsp; <b>${f.title}</b></span>${tag(f.status)}${tag(f.priority)}${tag(f.confidence)}<span class="decision">${status(f)}</span></button>`,
     )
     .join("");
-  main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${esc(r.mode)}</div><div>${button("New review", "0")} ${button("Export draft", "draft")} ${button("Export report", "export", "primary")}</div></div>
+  main.innerHTML = `<div class="flex"><div><label>CONTRACT REVIEW</label><h1>${esc(r.name)}</h1>${esc(r.vendor)} &nbsp; · &nbsp; Zycus standard &nbsp; · &nbsp; ${esc(r.mode)}</div><div>${button("New review", "0")} ${button("Word redlines", "word")} ${button("Export draft", "draft")} ${button("Export report", "export", "primary")}</div></div>
 ${processing()}
+${a.some(f=>f.conflict) ? '<p class="reviewNote" role="alert"><b>Liability policy conflict.</b> The playbook says maximum and the sample notes say minimum. The cap edit is on hold. ' + button("Review conflict", "f"+a.findIndex(f=>f.conflict)) + '</p>' : ""}
 <nav>${tabs.map((t, i) => button(t, i + 1, i + 1 === page ? "active" : "")).join("")}${button("Clear data", "clear")}</nav>
 ${
   page === 1
@@ -304,7 +305,7 @@ ${
       ? workspace(a)
       : page === 4 ? '<div id="lens"></div>' : coverage(rules)
 }
-<footer>Draft review only. Acceptance applies to the proposed edit. Contract approval and signature remain with authorised people.</footer>`;
+<footer>Word redlines include proposed and accepted changes in reconstructed text. The TXT draft applies accepted edits only. Contract approval and signature remain with authorised people.</footer>`;
   const lens = $("#lens");
   if (lens && window.mountLens) {
     unmountLens = window.mountLens(lens, r, sourceSpans, (i) => {
@@ -433,7 +434,7 @@ function workspace(a) {
 <label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).filter((v, i, all) => all.indexOf(v) === i).join(", "))}</label>
 <div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
   const sourceText = String(match.text || "");
-  const quotes = [f.evidence, f.quote, f.sourceQuote];
+  const quotes = [f.evidence, f.quote, f.sourceQuote, f.secondaryEvidence];
   const shown = highlightSource(sourceText, quotes, f.focus, match);
   return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
 }).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
@@ -463,7 +464,7 @@ main.onclick = async (e) => {
   if (
     page === 2 &&
     $("#comment") &&
-    (/^[0-9f]/.test(k) || ["draft", "export"].includes(k))
+    (/^[0-9f]/.test(k) || ["draft", "word", "export"].includes(k))
   ) {
     const f = r.findings[index],
       prev = r.decisions[f.id];
@@ -502,6 +503,13 @@ main.onclick = async (e) => {
         r = null;
         page = 0;
       } else return;
+    } else if (k === "word") {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await window.wordRedlines(r));
+      link.download = "proposed-redlines.docx";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
     } else if (k === "draft") {
       const patches = r.findings
         .filter((f) => r.decisions[f.id]?.state === "Accepted")

@@ -86,3 +86,4 @@ window.mountLens = (host, review, locate, onReview, current) => {
   );
   return () => root.unmount();
 };
+window.wordRedlines = require("./redlines").wordRedlines;

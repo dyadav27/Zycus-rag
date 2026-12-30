@@ -38,7 +38,7 @@ for (const [id, p] of Object.entries({
     a.equal(f.confidence, "Low");
     a.match(f.why, p);
     a.ok(f.escalate && !f.edit);
-    a.equal(f.status, id === "damages" ? "Policy gap" : "Ambiguous");
+    a.equal(f.status, id === "damages" ? "Policy gap" : "Deviation");
   });
 test("liability cap applies a 12-month ceiling", async () => {
   const compliant = await get("cap");

@@ -1,0 +1,55 @@
+ORCHARD CLOUD     /     OC-042     /     FICTIONAL TEST AGREEMENT
+
+Inventory analytics services
+
+Orchard Cloud Systems (“Vendor”) and Zycus (“Customer”) agree to the following terms for a hosted inventory reporting service, effective 1 April 2027.
+
+1. Service scope
+
+Vendor will import stock counts from six distribution centres each night. Each morning, the dashboard will flag duplicate receipts and show which sites are running low on stock.
+
+2. Support and incident reports
+
+Vendor will acknowledge critical incidents within two hours and provide a written incident report within 10 days. Customer may request a follow-up meeting with the support lead.
+
+3. Payment terms
+
+Vendor will submit one itemised invoice per month for the subscription fee of USD 4,800.
+
+Customer must pay undisputed invoices within 20 days of receipt. Vendor will issue a separate credit note for any billing error.
+
+4. Data ownership
+
+All data processed under this Agreement remains the property of Zycus or its customer, where applicable. Vendor may access inventory records only to provide the service.
+
+5. Retention and deletion
+
+Vendor will retain diagnostic logs for 24 months. On request, Vendor will supply an export of the logs in CSV format within 10 days.
+
+6. Liability and excluded losses
+
+Neither party may recover indirect or consequential damages, including lost profits or lost business opportunities.
+
+Each party’s aggregate liability shall not exceed the fees paid by Customer during the twenty-four (24) months preceding the event giving rise to the claim.
+
+This limit does not apply to fraud or intentional misconduct.
+
+7. Indemnification
+
+Each party shall indemnify the other against third-party claims arising from its own infringement of intellectual property rights. The party receiving a claim must promptly notify the other party.
+
+8. Subscription renewal
+
+The subscription runs for one year and automatically renews for successive annual terms. Either party may give notice of non-renewal at least 45 days before the current term ends. Either party may cancel the renewal without penalty.
+
+9. Termination for convenience
+
+Either party may terminate for convenience upon 10 days’ written notice. Vendor will make a final inventory export available before access ends.
+
+10. Governing law
+
+This Agreement is governed by the laws of Singapore. The parties submit disputes to the exclusive jurisdiction of the courts of Singapore.
+
+11. Operational notices
+
+The parties will send service notices to the designated operations leads. Each party will keep its contact list current.

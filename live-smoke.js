@@ -47,7 +47,7 @@ const assert = require("node:assert/strict");
     );
     assert.equal(
       result.findings.find((f) => f.id === "law").status,
-      "Ambiguous",
+      "Deviation",
     );
     assert.equal(
       result.findings.find((f) => f.id === "damages").status,

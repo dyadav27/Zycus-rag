@@ -15,6 +15,24 @@ An AI-assisted contract review application for procurement teams. It extracts ve
 
 Only accepted edits are applied to the TXT draft. A draft is not contract approval. Reviewer edits are not re-validated by AI, and escalation is a local decision record rather than a notification to counsel.
 
+## Track B review and Word redlines
+
+Upload the sample pack directly. The parser isolates the vendor agreement before
+retrieval and model calls. If the pack gives conflicting minimum and maximum
+instructions for the cap, the report records the conflict and withholds that
+edit. A standalone agreement uses the written playbook ceiling. A vendor-defined
+forum requires human review. The app does not insert a jurisdiction on its own.
+
+**Word redlines** downloads reconstructed agreement text with native Word
+insertions and deletions. It includes pending proposals and accepted edits,
+including saved reviewer wording. Rejected, escalated and blocked edits are
+excluded. A recommendation to escalate is distinct from the reviewer action
+to escalate. Verify formatting and references against the original. The export
+does not preserve original tables, headers, signatures or page breaks.
+
+For a second example, upload one of the fictional [Orchard Cloud test contracts](Test-contracts/)
+and compare the results with the [answer key](Test-contracts/Answer-key.txt).
+
 ## Contract Lens workspace
 
 After reviewing a document, select **Contract Lens**. Search clauses by wording,

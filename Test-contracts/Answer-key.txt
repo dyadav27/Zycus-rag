@@ -1,0 +1,25 @@
+ORCHARD CLOUD  |  REVIEWER ANSWER KEY
+Keep this file separate from the uploaded agreement.
+
+Run Local rules only. All three formats returned 11 sections, 8 findings and 3 proposed edits.
+
+Section   PDF page   Expected result under the sample playbook
+§3        1          Payment deviation. Change 20 days to 30 days.
+§4        1          Data ownership compliant.
+§6        2          Liability deviation. Change twenty-four (24) months to twelve (12) months.
+§6        2          Consequential damages. Policy gap, no edit.
+§7        2          Mutual indemnity compliant.
+§8        2          Renewal compliant. Leave 45 days unchanged.
+§9        2          Termination deviation. Change 10 days to 30 days.
+§10       2          Governing law ambiguous. Review manually.
+
+Highlight check
+Open Contract Lens and select the liability cap in §6. The marked text should span only the duration, including any line break. The damages finding should select different text in the same section.
+
+Export check
+Accept the three proposed edits and download the working draft. The 10-day incident report in §2, the 24-month retention period and 10-day log export in §5, and the liability exception in §6 should all remain unchanged.
+
+Page handling
+The ownership sentence wraps across PDF lines and should still be classified as compliant. PDF citations use physical pages. DOCX and TXT use one logical page.
+
+This fictional agreement tests software behavior. No live AI calls were used.
