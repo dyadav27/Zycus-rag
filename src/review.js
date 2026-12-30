@@ -150,6 +150,12 @@ async function review(text, model, pages = []) {
   const rankedClauses = [...clauses].sort((a, b) =>
     (ragRefs.get(b.ref) ?? -1) - (ragRefs.get(a.ref) ?? -1)
   );
+  const retrievalOptions = rag.available
+    ? Object.fromEntries(ids.map((id) => [id, [...new Set([
+        ...(rag.topics?.[id]?.results || []).map((item) => item.source_ref).filter(Boolean),
+        ...locate(clauses, id).map((item) => item.ref),
+      ])]]))
+    : undefined;
   const extracted = model
     ? check(
         await model(
@@ -159,6 +165,7 @@ async function review(text, model, pages = []) {
               .filter((c) => !c.pages.some((p) => p.uncertain))
               .map(({ text, ref }) => ({ text, ref })),
             names,
+            ...(retrievalOptions ? { options: retrievalOptions } : {}),
           },
           ids,
           ["quote"],
