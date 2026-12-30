@@ -10,7 +10,7 @@ function validate(text, f) {
     (f.quote && !f.original.includes(f.quote)) ||
     (f.original &&
       (!matches.length ||
-        matches.map((match) => match.text).join("\\n\\n") !== f.original ||
+        matches.map((match) => match.text).join("\n\n") !== f.original ||
         matches.some(
           (match) =>
             !match.ref ||
@@ -33,11 +33,13 @@ function validate(text, f) {
         f.quote.includes(f.evidence))
     );
   if (f.status === "Deviation") {
+    const expected = assess(f.id, f.original, f.policy);
     if (
       !f.quote ||
       !f.edit ||
       f.edit === f.quote ||
-      f.edit !== assess(f.id, f.original, f.policy).edit
+      f.quote !== expected.quote ||
+      f.edit !== expected.edit
     )
       return false;
     if (
@@ -304,6 +306,18 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
   for (const f of findings) {
     if (!validate(text, f)) hold(f, "Evidence or draft validation failed.");
     route(f);
+    // Only bind a precise highlight to a verified single source. Live
+    // assessments must also cite the period identified by the policy.
+    const source = f.sourceMatches[0];
+    const focus = f.focus || (f.live && source && f.policy &&
+      assess(f.id, source.text, f.policy).focus);
+    delete f.focus;
+    if (focus && !f.blocked && f.sourceMatches.length === 1 &&
+        source.text.slice(focus.start, focus.start + focus.text.length) === focus.text &&
+        (!f.live || f.evidence?.includes(focus.text))) {
+      const start = source.offset + focus.start;
+      f.focus = { ...focus, start, end: start + focus.text.length, ref: source.ref };
+    }
     if (f.ocrHold) {
       f.evaluated = false;
       f.edit = "";

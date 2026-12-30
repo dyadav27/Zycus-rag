@@ -1,13 +1,45 @@
 const rules = require("../data/rules.json");
 const topics = {
-  data: ["Data ownership", /data ownership|(?:data|customer content|records|information).{0,100}\b(?:own\w*|property|belong\w*|title)\b|(?:owns?|ownership of|title to|rights in).{0,60}\b(?:data|records|customer content|information)\b/is, "High"],
-  indemnity: ["Indemnification", /indemn|hold.{0,40}harmless|defend.{0,60}(?:against|claims)/is, "High"],
-  cap: ["Liability cap", /(?:limit\w*|cap\w*|maximum|aggregate|total|unlimited).{0,35}\b(?:liability|exposure|responsibility)\b|(?:liability|exposure|amount recoverable|liable).{0,100}(?:exceed|limited to|capped|no more than|unlimited)|\bliability cap\b/is, "High"],
-  law: ["Governing law", /governed by|governing law|choice of law|exclusive jurisdiction|laws of .{0,55}(?:govern|apply)|construed in accordance with/is, "High"],
-  payment: ["Payment terms", /\b(?:payment terms|payable|pay\b(?!\s+(?:damages|a penalty))|net\s*\d|payment\s+(?:is|shall|due|must|within))|(?:invoice\w*|amounts due).{0,80}(?:due|settle|remit|paid|within)|(?:settle|remit|paid).{0,50}invoices?/is, "Moderate"],
-  termination: ["Termination for convenience", /(?:terminat\w*|cancel|end this agreement).{0,80}(?:convenience|without cause|at will|without (?:giving )?reason)/is, "Moderate"],
-  renewal: ["Auto-renewal", /\brenew\w*|auto[- ]?renew|automatically (?:extend|continue)|rolls? over/is, "Moderate"],
-  damages: ["Consequential damages", /(?:consequential|indirect|special)\s+damages|lost profits|loss of profits/i, "Unknown"],
+  data: [
+    "Data ownership",
+    /data ownership|(?:data|customer content|records|information).{0,100}\b(?:own\w*|property|belong\w*|title)\b|(?:owns?|ownership of|title to|rights in).{0,60}\b(?:data|records|customer content|information)\b/is,
+    "High",
+  ],
+  indemnity: [
+    "Indemnification",
+    /indemn|hold.{0,40}harmless|defend.{0,60}(?:against|claims)/is,
+    "High",
+  ],
+  cap: [
+    "Liability cap",
+    /(?:limit\w*|cap\w*|maximum|aggregate|total|unlimited).{0,35}\b(?:liability|exposure|responsibility)\b|(?:liability|exposure|amount recoverable|liable).{0,100}(?:exceed|limited to|capped|no more than|unlimited)|\bliability cap\b/is,
+    "High",
+  ],
+  law: [
+    "Governing law",
+    /governed by|governing law|choice of law|exclusive jurisdiction|laws of .{0,55}(?:govern|apply)|construed in accordance with/is,
+    "High",
+  ],
+  payment: [
+    "Payment terms",
+    /\b(?:payment terms|(?<!paid\sor\s)payable|pay\b(?!\s+(?:damages|a penalty))|net\s*\d|payment\s+(?:is|shall|due|must|within))|(?:invoice\w*|amounts due).{0,80}(?:due|settle|remit|paid|within)|(?:settle|remit|paid).{0,50}invoices?/is,
+    "Moderate",
+  ],
+  termination: [
+    "Termination for convenience",
+    /(?:terminat\w*|cancel|end this agreement).{0,80}(?:convenience|without cause|at will|without (?:giving )?reason)/is,
+    "Moderate",
+  ],
+  renewal: [
+    "Auto-renewal",
+    /\brenew\w*|auto[- ]?renew|automatically (?:extend|continue)|rolls? over/is,
+    "Moderate",
+  ],
+  damages: [
+    "Consequential damages",
+    /(?:consequential|indirect|special)\s+damages|lost profits|loss of profits/i,
+    "Unknown",
+  ],
 };
 function retrieve(id) {
   return rules[id] ?? null;
@@ -20,6 +52,17 @@ const drafts = {
   indemnity:
     "Each party shall indemnify, defend, and hold harmless the other party from and against claims, damages, liabilities, and expenses arising out of the indemnifying party's use of the services.",
 };
+function monthWords(n) {
+  const small =
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+      " ",
+    );
+  if (n < 20) return small[n];
+  if (n >= 100) return null;
+  const tens =
+    "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+  return tens[Math.floor(n / 10)] + (n % 10 ? "-" + small[n % 10] : "");
+}
 function assess(id, s, policy) {
   const result = (status, why, quote = "", edit = "", partial = false) => ({
     status,
@@ -41,16 +84,56 @@ function assess(id, s, policy) {
       s.match(/[^.]*consequential damages[^.]*/i)?.[0].trim(),
     );
   if (id === "cap") {
-    const q = s.trim();
-    const matches = [...q.matchAll(/\b(?:fees|payments)[^.]{0,100}?\b((?:[a-z-]+\s*)?\(\s*\d+\s*\)|\d+)\s+months?\b/gi)];
-    if (matches.length !== 1) return unclear("Could not isolate one unambiguous fees-based liability-cap period. Confirm the cap wording.");
-    const m = matches[0];
-    const amount = m[1];
-    const months = Number(amount.match(/\d+/)[0]);
-    const start = m.index + m[0].lastIndexOf(amount);
-    if (months <= 12) return result("Compliant", months + " months is within the 12-month ceiling.", q);
-    const edit = q.slice(0, start) + "12" + q.slice(start + amount.length);
-    return result("Deviation", months + " months exceeds the 12-month ceiling.", q, edit);
+    // Keep the clause for context, but replace only the matched duration.
+    const periods = [
+      ...s.matchAll(/(?:\(\s*(\d+)\s*\)|\b(\d+))(\s+months?\b)/gi),
+    ].filter((m) =>
+      /\b(?:fees|payments)[^.]{0,100}$/i.test(s.slice(Math.max(0, m.index - 110), m.index)),
+    );
+    if (periods.length !== 1)
+      return unclear(
+        "Could not isolate one unambiguous fees-based liability-cap period. Confirm the cap wording.",
+      );
+    const m = periods[0],
+      months = Number(m[1] || m[2]);
+    const limit = Number(policy.rule.match(/\d+/)[0]);
+    let start = m.index,
+      value = String(limit);
+    if (m[1]) {
+      const words = monthWords(months);
+      const prefix =
+        words &&
+        new RegExp("\\b" + words.replace("-", "[-\\s]+") + "\\s*$", "i").exec(
+          s.slice(0, start),
+        );
+      if (!prefix || !monthWords(limit))
+        return unclear("Verify the written and numeric liability periods.");
+      start = prefix.index;
+      let replacement = monthWords(limit);
+      if (prefix[0] === prefix[0].toUpperCase())
+        replacement = replacement.toUpperCase();
+      else if (/^[A-Z]/.test(prefix[0]))
+        replacement = replacement[0].toUpperCase() + replacement.slice(1);
+      value = replacement + " (" + limit + ")";
+    }
+    const phrase = s.slice(start, m.index + m[0].length);
+    const finding =
+      months <= limit
+        ? result(
+            "Compliant",
+            months + " months is within the " + limit + "-month ceiling.",
+            phrase,
+          )
+        : result(
+            "Deviation",
+            months + " months exceeds the " + limit + "-month ceiling.",
+            phrase,
+            value + m[3],
+          );
+    return {
+      ...finding,
+      focus: { start, text: phrase, value: months, limit, unit: "months" },
+    };
   }
   if (id === "law")
     return unclear(
@@ -119,7 +202,11 @@ function assess(id, s, policy) {
   const start = s.lastIndexOf(".", m.index) + 1,
     end = s.indexOf(".", m.index);
   const q = s.slice(start, end < 0 ? undefined : end + 1).trim();
-  if (id === "payment" && !topics.payment[1].test(q) && !/^(?:within|net)\s/i.test(q))
+  if (
+    id === "payment" &&
+    !topics.payment[1].test(q) &&
+    !/^(?:within|net)\s/i.test(q)
+  )
     return unclear("The deadline may relate to another obligation.");
   const gap = id === "renewal" && !/without penalty|penalty-free/i.test(s);
   const reason =
@@ -130,14 +217,27 @@ function assess(id, s, policy) {
     min +
     "-day minimum." +
     (gap ? " Penalty-free cancellation is unconfirmed." : "");
-  if (n >= min) return result(gap ? "Ambiguous" : "Compliant", reason, q);
-  return result(
-    "Deviation",
-    reason,
-    q,
-    q.replace(m[0], m[0].replace(String(n), String(min))) +
-      (gap ? " Either party may cancel the renewal without penalty." : ""),
-    gap,
-  );
+  const duration = m[0].match(/\d+\s+days?\b|\bnet\s*\d+/i);
+  if (!duration) return unclear("Verify the exact notice or payment period.");
+  const focus = {
+    start: m.index + duration.index,
+    text: duration[0],
+    value: n,
+    limit: min,
+    unit: "days",
+  };
+  if (n >= min)
+    return { ...result(gap ? "Ambiguous" : "Compliant", reason, q), focus };
+  return {
+    ...result(
+      "Deviation",
+      reason,
+      q,
+      q.replace(m[0], m[0].replace(String(n), String(min))) +
+        (gap ? " Either party may cancel the renewal without penalty." : ""),
+      gap,
+    ),
+    focus,
+  };
 }
 module.exports = { topics, retrieve, locate, assess, drafts };

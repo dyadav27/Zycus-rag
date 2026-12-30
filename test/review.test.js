@@ -47,7 +47,7 @@ test("liability cap applies a 12-month ceiling", async () => {
   a.ok(!compliant.edit && !compliant.escalate);
   const above = await get("cap", sample.replace("THREE (3) MONTHS", "TWENTY-FOUR (24) MONTHS"));
   a.equal(above.status, "Deviation");
-  a.match(above.edit, /12 MONTHS/);
+  a.equal(above.edit, "TWELVE (12) MONTHS");
   a.ok(validate(sample.replace("THREE (3) MONTHS", "TWENTY-FOUR (24) MONTHS"), above));
 });
 test("isolate agreement despite introductory title mention", async () =>
@@ -160,4 +160,36 @@ test("every source passage in a multi-match finding is independently traceable",
   const tampered = structuredClone(f);
   tampered.sourceMatches[1].offset += 2;
   a.equal(validate(duplicate, tampered), false);
+});
+
+test("separate cap, damages and payment evidence in a mixed agreement", async () => {
+  const text = require("fs").readFileSync("test/liability.txt", "utf8").trim();
+  const { findings } = await review(text);
+  const cap = findings.find(f => f.id === "cap");
+  a.equal(cap.ref, "§9");
+  a.equal(cap.quote, "eighteen (18) months");
+  a.equal(cap.edit, "twelve (12) months");
+  a.equal(text.slice(cap.focus.start, cap.focus.end), cap.quote);
+  a.equal(cap.focus.value, 18);
+  a.equal(cap.focus.limit, 12);
+  a.equal(findings.find(f => f.id === "payment").ref, "§3");
+  a.match(findings.find(f => f.id === "damages").quote, /consequential damages/);
+  a.ok(!validate(text, { ...cap, quote: cap.original }));
+});
+
+test("each notice or payment period is anchored within its own sentence", async () => {
+  const {findings} = await review(sample);
+  for (const [id, phrase] of Object.entries({payment:"15 days", renewal:"10 days", termination:"7 days"})) {
+    const {focus} = findings.find(f=>f.id===id);
+    a.equal(sample.slice(focus.start, focus.end), phrase);
+  }
+});
+
+test("contradictory or competing cap values must not produce an edit", async () => {
+  for (const term of ["eighteen (24) months", "18 months or 24 months"]) {
+    const f = await get("cap", "9. Aggregate liability shall not exceed fees paid during the preceding " + term + ".");
+    a.equal(f.status, "Ambiguous");
+    a.equal(f.edit, "");
+    a.equal(f.focus, undefined);
+  }
 });

@@ -366,8 +366,21 @@ function sourceSpans(source, quotes) {
     return merged;
   }, []);
 }
-function highlightSource(source, quotes) {
-  const spans = sourceSpans(source, quotes);
+function highlightSource(source, quotes, focus, match) {
+  const start = focus?.start - match.offset;
+  const end = focus?.end - match.offset;
+  const precise = focus && focus.ref === match.ref && start >= 0 &&
+    end <= source.length && source.slice(start, end) === focus.text;
+  // Extraction can return a whole section alongside the decisive quotation.
+  // Keep it as context so it cannot mask a narrower match.
+  const candidates = quotes.filter(q => q && q.trim() !== source.trim() &&
+    (!precise || q !== focus.text));
+  let spans = sourceSpans(source, candidates);
+  if (precise) {
+    spans = spans.filter(span => span.end <= start || span.start >= end);
+    spans.push({ start, end });
+    spans.sort((a, b) => a.start - b.start);
+  }
   if (!spans.length) return esc(source);
   let cursor = 0;
   let html = "";
@@ -407,7 +420,7 @@ function workspace(a) {
 <div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
   const sourceText = String(match.text || "");
   const quotes = [f.evidence, f.quote, f.sourceQuote];
-  const shown = highlightSource(sourceText, quotes);
+  const shown = highlightSource(sourceText, quotes, f.focus, match);
   return '<blockquote class="source-match-card"><div class="source-match-meta">' + esc(match.ref || ("Source " + (i + 1))) + (match.pages?.length ? ' · p. ' + esc([...new Set(match.pages)].join(", ")) : "") + '</div><div>' + (shown || "No source text available.") + '</div></blockquote>';
 }).join("") || '<blockquote>No matching source text available.</blockquote>'}</div>
 <label>PLAYBOOK · ${esc(f.policy?.source || "Outside playbook")}</label><p>${esc(f.policy?.rule || "No matching rule")}</p>

@@ -62,7 +62,8 @@ const server = require("./server");
         const saved = JSON.parse(localStorage.review);
         const finding = saved.findings.find((f) => f.id === "payment");
         finding.quote = finding.quote.replace(/\s+/g, "\n");
-        finding.sourceQuote = "Late payments shall accrue interest at 2% per month.";
+        finding.sourceQuote =
+          "Late payments shall accrue interest at 2% per month.";
         localStorage.setItem("review", JSON.stringify(saved));
       });
       await page.reload();
@@ -71,9 +72,15 @@ const server = require("./server");
         .filter({ hasText: "Payment terms" })
         .first()
         .click();
-      const highlighted = await page.locator("mark.source-match").allTextContents();
-      assert.equal(highlighted.length, 2, "both distinct evidence passages should be highlighted");
-      assert.match(highlighted[0], /15 days/);
+      const highlighted = await page
+        .locator("mark.source-match")
+        .allTextContents();
+      assert.equal(
+        highlighted.length,
+        2,
+        "both distinct evidence passages should be highlighted",
+      );
+      assert.equal(highlighted[0], "15 days");
       assert.match(highlighted[1], /Late payments/);
       assert.ok(highlighted.every((text) => !text.includes("\n")));
       assert.match(await page.textContent("#diff del"), /15/);
@@ -105,6 +112,39 @@ const server = require("./server");
       console.log(name, "8/8 vector shortlists and page references passed");
       await page.close();
     }
+    const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto("http://127.0.0.1:" + server.address().port);
+    await page.selectOption("#provider", "demo");
+    await page.setInputFiles("input[type=file]", "test/liability.txt");
+    await page.fill("#vendor", "Example");
+    await page.click('[data-action="analyse"]');
+    await page
+      .locator(".row")
+      .filter({ hasText: "Liability cap" })
+      .first()
+      .click();
+    const original = await page.evaluate(
+      () => JSON.parse(localStorage.review).text,
+    );
+    assert.deepEqual(
+      await page.locator("mark.source-match").allTextContents(),
+      ["eighteen (18) months"],
+    );
+    assert.match(await page.innerText("blockquote"), /consequential damages/);
+    assert.equal(await page.inputValue("#draft"), "twelve (12) months");
+    await page.click('[data-action="Accepted"]');
+    const [draft] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click('[data-action="draft"]'),
+    ]);
+    const exported = fs.readFileSync(await draft.path(), "utf8");
+    assert.ok(
+      exported.endsWith(
+        original.replace("eighteen (18) months", "twelve (12) months"),
+      ),
+    );
+    console.log("§9 duration highlight and single-change export passed");
   } finally {
     await browser?.close();
     server.close();
