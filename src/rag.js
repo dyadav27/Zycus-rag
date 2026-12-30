@@ -11,7 +11,9 @@ function pythonPath() {
 
 function retrieveContract(sections, queries, sourceName = "uploaded contract") {
   const text = sections.map((section) => section.text).join("\n\n");
-  const documentId = crypto.createHash("sha256").update(text).digest("hex").slice(0, 24);
+  // Each review needs an isolated namespace. Content-derived IDs let two concurrent
+  // uploads of the same contract delete or retrieve each other's vectors.
+  const documentId = crypto.randomUUID();
   const payload = JSON.stringify({ document_id: documentId, source_name: sourceName, sections, queries });
   return new Promise((resolve) => {
     const child = execFile(
