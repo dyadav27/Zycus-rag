@@ -85,7 +85,7 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         docs = (response.get("documents") or [[]])[0]
         metas = (response.get("metadatas") or [[]])[0]
         distances = (response.get("distances") or [[]])[0]
-        if not docs: return {"results": [], "fallback": True, "reason": "no_matches"}
+        if not docs: return {"results": [], "fallback": False, "reason": "no_matches"}
         lexical = _lexical_scores(query, docs)
         semantic_order = sorted(range(len(docs)), key=lambda i: distances[i])
         lexical_order = sorted(range(len(docs)), key=lambda i: lexical[i], reverse=True)
