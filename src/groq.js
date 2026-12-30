@@ -112,8 +112,11 @@ function session(invoke = call) {
       : {};
     return Object.fromEntries(
       ids.map((k) => {
+        const snippet = result[k]?.quote;
         const ref =
-          (result[k]?.local ? shortlist.options[k]?.[0] : result[k]?.ref) || "";
+          (result[k]?.local ? shortlist.options[k]?.[0] : result[k]?.ref) ||
+          shortlist.clauses.find((clause) => clause.text === snippet)?.ref ||
+          "";
         const full = input.clauses.find((clause) => clause.ref === ref);
         return [
           k,
