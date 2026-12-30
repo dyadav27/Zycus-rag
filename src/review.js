@@ -1,6 +1,7 @@
 const { sections } = require("./parser");
 const { topics, retrieve, locate, assess } = require("./policy");
 const { ask, check } = require("./model");
+const { retrieveContract } = require("./rag");
 function validate(text, f) {
   if (
     f.policy !== retrieve(f.id) ||
@@ -132,6 +133,23 @@ async function review(text, model, pages = []) {
   const clauses = sections(text, pages),
     ids = Object.keys(topics);
   const names = Object.fromEntries(ids.map((id) => [id, topics[id][0]]));
+  // ChromaDB retrieves semantically relevant sections for each playbook topic.
+  // Retrieval only prioritizes evidence for extraction; policy.js and validation
+  // remain the authority for findings, compliance status and permitted edits.
+  const ragQueries = Object.fromEntries(ids.map((id) => {
+    const policy = retrieve(id);
+    return [id, [topics[id][0], policy?.rule || "", policy?.impact || ""].filter(Boolean).join(" ")];
+  }));
+  const rag = await retrieveContract(clauses, ragQueries);
+  const ragRefs = new Map();
+  for (const id of ids) {
+    for (const item of rag.topics?.[id]?.results || []) {
+      if (item.source_ref && !ragRefs.has(item.source_ref)) ragRefs.set(item.source_ref, item.hybrid_score);
+    }
+  }
+  const rankedClauses = [...clauses].sort((a, b) =>
+    (ragRefs.get(b.ref) ?? -1) - (ragRefs.get(a.ref) ?? -1)
+  );
   const extracted = model
     ? check(
         await model(
@@ -271,6 +289,18 @@ async function review(text, model, pages = []) {
         : "Deterministic demo",
     localFallback: !!model?.trace?.some((t) => t.state === "Local fallback"),
     stages: model?.trace,
+    rag: {
+      provider: "ChromaDB",
+      available: !!rag.available,
+      indexedChunks: rag.indexed_chunks || 0,
+      reason: rag.reason || null,
+      topics: Object.fromEntries(ids.map((id) => [id, (rag.topics?.[id]?.results || []).slice(0, 3).map((item) => ({
+        sourceRef: item.source_ref,
+        semanticScore: item.semantic_score,
+        lexicalScore: item.lexical_score,
+        hybridScore: item.hybrid_score,
+      }))])),
+    },
     pages,
     clauses,
     findings,
