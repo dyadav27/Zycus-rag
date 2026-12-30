@@ -40,6 +40,14 @@ class ChromaIntegrationTests(unittest.TestCase):
                 self.assertTrue(result["results"])
                 self.assertEqual(result["results"][0]["source_ref"], "§1")
                 self.assertEqual(result["results"][0]["pages"], "2")
+                paraphrase = engine.retrieve(
+                    "What is the supplier's maximum financial exposure based on recent fees?",
+                    document_id="integration-contract",
+                    top_k=3,
+                )
+                self.assertFalse(paraphrase["fallback"], paraphrase["reason"])
+                self.assertTrue(paraphrase["results"])
+                self.assertEqual(paraphrase["results"][0]["source_ref"], "§1")
                 engine.delete_document("integration-contract")
                 self.assertEqual(engine._collection().count(), 0)
             finally:
