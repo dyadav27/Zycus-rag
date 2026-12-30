@@ -40,13 +40,13 @@ class FakeCollection:
 
     def query(self, query_texts, n_results, where, include):
         rows = [
-            (doc, meta) for doc, meta, _ in self.rows.values()
+            (key, doc, meta) for key, (doc, meta, _) in self.rows.items()
             if not where or meta.get("document_id") == where["document_id"]
         ][:n_results]
         return {
-            "ids": [[key for key, _ in rows]],
-            "documents": [[row[0] for row in rows]],
-            "metadatas": [[row[1] for row in rows]],
+            "ids": [[row[0] for row in rows]],
+            "documents": [[row[1] for row in rows]],
+            "metadatas": [[row[2] for row in rows]],
             "distances": [[0.1 + i * 0.01 for i in range(len(rows))]],
         }
 
