@@ -224,7 +224,9 @@ function processing() {
           " · " +
           (r.rag.available
             ? r.rag.indexedChunks + " chunks indexed; hybrid retrieval completed"
-            : "fallback used" + (r.rag.reason ? " · " + r.rag.reason : "")),
+            : r.rag.skipped
+              ? "not run in deterministic demo mode"
+              : "fallback used" + (r.rag.reason ? " · " + r.rag.reason : "")),
       ) +
       "</p>"
     : "";
