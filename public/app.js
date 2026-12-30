@@ -216,6 +216,18 @@ function processing() {
         ),
     )
     .join("");
+  const ragDetails = r.rag
+    ? "<p>" +
+      esc(
+        "Retrieval · " +
+          r.rag.provider +
+          " · " +
+          (r.rag.available
+            ? r.rag.indexedChunks + " chunks indexed; hybrid retrieval completed"
+            : "fallback used" + (r.rag.reason ? " · " + r.rag.reason : "")),
+      ) +
+      "</p>"
+    : "";
   return (
     (r.localFallback
       ? '<p class="reviewNote" role="status">AI was unavailable for part or all of this review. Deterministic rules were used for affected items. Check the source before accepting edits.</p>'
@@ -243,6 +255,7 @@ function processing() {
           "</p>",
       )
       .join("") +
+    ragDetails +
     details +
     "</details>"
   );
