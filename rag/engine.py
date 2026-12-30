@@ -105,5 +105,5 @@ def delete_document(document_id: str) -> None:
     """Remove a document's chunks after its review retrieval has completed."""
     if not document_id:
         return
-    collection, _ = _collection()
+    collection = _collection()
     collection.delete(where={"document_id": document_id})
