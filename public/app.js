@@ -314,6 +314,7 @@ function sourceSpan(source, quote) {
   const normalize = (value) => {
     let text = "";
     const offsets = [];
+    const ends = [];
     let pendingSpace = false;
     for (let i = 0; i < value.length; ) {
       const point = value.codePointAt(i);
@@ -329,16 +330,18 @@ function sourceSpan(source, quote) {
         if (pendingSpace) {
           text += " ";
           offsets.push(i);
+          ends.push(i + width);
           pendingSpace = false;
         }
         for (let j = 0; j < part.length; j++) {
           text += part[j];
           offsets.push(i);
+          ends.push(i + width);
         }
       }
       i += width;
     }
-    return { text, offsets };
+    return { text, offsets, ends };
   };
   const haystack = normalize(source);
   const needle = normalize(quote).text;
@@ -346,7 +349,7 @@ function sourceSpan(source, quote) {
   const at = haystack.text.indexOf(needle);
   if (at < 0) return null;
   const last = at + needle.length - 1;
-  return { start: haystack.offsets[at], end: haystack.offsets[last] + 1 };
+  return { start: haystack.offsets[at], end: haystack.ends[last] };
 }
 function diff(a, b) {
   let x = a.split(/\s+/),
