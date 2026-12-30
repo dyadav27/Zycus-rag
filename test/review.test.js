@@ -137,8 +137,8 @@ test("source evidence references must resolve to exact original document spans",
 });
 
 test("every source passage in a multi-match finding is independently traceable", async () => {
-  const duplicate = sample + "\\n\\n" +
-    "8. Additional indemnification\\nVendor shall indemnify Customer against third-party claims.";
+  const duplicate = sample + "\n\n" +
+    "8. Additional indemnification\nVendor shall indemnify Customer against third-party claims.";
   const f = await get("indemnity", duplicate);
   a.equal(f.status, "Ambiguous");
   a.ok(f.sourceMatches.length >= 2);
@@ -150,7 +150,7 @@ test("every source passage in a multi-match finding is independently traceable",
     );
   }
   a.equal(
-    f.sourceMatches.map((match) => match.text).join("\\n\\n"),
+    f.sourceMatches.map((match) => match.text).join("\n\n"),
     f.original,
   );
   a.equal(
