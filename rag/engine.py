@@ -1,6 +1,6 @@
 """ChromaDB-backed hybrid retrieval for contract evidence."""
 from __future__ import annotations
-import hashlib, os, re
+import hashlib, math, os, re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -90,7 +90,7 @@ def _bm25_scores(query: str, docs: list[str], *, k1: float = 1.5, b: float = 0.7
             if not frequency:
                 continue
             df = document_frequency[term]
-            inverse_frequency = __import__("math").log(
+            inverse_frequency = math.log(
                 1.0 + (total - df + 0.5) / (df + 0.5)
             )
             denominator = frequency + k1 * (
