@@ -67,19 +67,44 @@ def index_sections(sections: list[dict[str, Any]], *, document_id: str, source_n
     collection.upsert(ids=ids, documents=docs, metadatas=metas)
     return len(records)
 
-def _lexical_scores(query: str, docs: list[str]) -> list[float]:
-    q = set(_tokens(query))
-    if not q: return [0.0] * len(docs)
+def _bm25_scores(query: str, docs: list[str], *, k1: float = 1.5, b: float = 0.75) -> list[float]:
+    """Compute BM25 relevance over the complete document-scoped chunk corpus."""
+    query_terms = set(_tokens(query))
+    tokenized = [_tokens(doc) for doc in docs]
+    if not query_terms or not tokenized:
+        return [0.0] * len(docs)
+    lengths = [len(tokens) for tokens in tokenized]
+    average_length = sum(lengths) / len(lengths) if lengths else 0.0
+    if average_length <= 0:
+        return [0.0] * len(docs)
+    document_frequency = Counter(
+        term for tokens in tokenized for term in set(tokens) if term in query_terms
+    )
     scores = []
-    for doc in docs:
-        counts = Counter(_tokens(doc))
-        coverage = sum(1 for term in q if counts[term]) / len(q)
-        frequency = sum(min(counts[t], 3) for t in q) / (3 * len(q))
-        scores.append(0.75 * coverage + 0.25 * frequency)
+    total = len(tokenized)
+    for tokens, length in zip(tokenized, lengths):
+        counts = Counter(tokens)
+        score = 0.0
+        for term in query_terms:
+            frequency = counts[term]
+            if not frequency:
+                continue
+            df = document_frequency[term]
+            inverse_frequency = __import__("math").log(
+                1.0 + (total - df + 0.5) / (df + 0.5)
+            )
+            denominator = frequency + k1 * (
+                1.0 - b + b * length / average_length
+            )
+            score += inverse_frequency * (
+                frequency * (k1 + 1.0) / denominator
+            )
+        scores.append(score)
     return scores
 
+
 def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> dict[str, Any]:
-    """Return hybrid-ranked evidence; this layer never decides policy compliance."""
+    """Retrieve evidence with BM25 + dense search fused by reciprocal rank fusion."""
     query = (query or "").strip()
     if not query: return {"results": [], "fallback": False, "reason": "empty_query"}
     top_k = max(1, min(int(top_k), 12))
@@ -88,42 +113,79 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         where = {"document_id": document_id} if document_id else None
         count = collection.count()
         if count == 0: return {"results": [], "fallback": True, "reason": "empty_index"}
-        # Uploads are bounded at 60k characters / 250 sections. Score the full
-        # upload so keyword hits cannot be lost to a vector-only prefilter.
-        limit = 512 if document_id else max(top_k * 4, 12)
-        response = collection.query(query_texts=[query], n_results=min(limit, count),
-                                    where=where, include=["documents", "metadatas", "distances"])
-        docs = (response.get("documents") or [[]])[0]
-        metas = (response.get("metadatas") or [[]])[0]
-        distances = (response.get("distances") or [[]])[0]
-        if not docs: return {"results": [], "fallback": False, "reason": "no_matches"}
-        lexical = _lexical_scores(query, docs)
+
+        # Fetch the complete scoped corpus for BM25; do not pre-filter lexical
+        # candidates through vector similarity, which can hide exact term hits.
+        corpus = collection.get(where=where, include=["documents", "metadatas"])
+        corpus_ids = corpus.get("ids") or []
+        corpus_docs = corpus.get("documents") or []
+        corpus_metas = corpus.get("metadatas") or []
+        if not corpus_docs:
+            return {"results": [], "fallback": False, "reason": "no_matches"}
+
+        bm25 = _bm25_scores(query, corpus_docs)
+        bm25_order = sorted(range(len(corpus_docs)), key=lambda i: bm25[i], reverse=True)
+        bm25_ranks = {
+            corpus_ids[i]: rank for rank, i in enumerate(bm25_order, start=1)
+            if bm25[i] > 0
+        }
+
+        # Dense search is independently ranked across the same scoped corpus.
+        dense = collection.query(
+            query_texts=[query], n_results=min(len(corpus_docs), count),
+            where=where, include=["documents", "metadatas", "distances"],
+        )
+        dense_ids = (dense.get("ids") or [[]])[0]
+        dense_docs = (dense.get("documents") or [[]])[0]
+        dense_metas = (dense.get("metadatas") or [[]])[0]
+        distances = (dense.get("distances") or [[]])[0]
+        dense_ranks = {identifier: rank for rank, identifier in enumerate(dense_ids, start=1)}
+
+        corpus_by_id = {
+            identifier: (corpus_docs[i], corpus_metas[i])
+            for i, identifier in enumerate(corpus_ids)
+        }
+        # Reciprocal Rank Fusion avoids comparing incompatible BM25 and cosine
+        # score scales. A small constant dampens rank differences near the top.
+        rrf_constant = 60
         results = []
-        for i, doc in enumerate(docs):
-            meta = metas[i]
-            similarity = 1 - float(distances[i])
-            if similarity < 0.42 and (similarity < 0.22 or lexical[i] < 0.15):
+        for identifier, (doc, meta) in corpus_by_id.items():
+            bm25_score = bm25[corpus_ids.index(identifier)]
+            dense_rank = dense_ranks.get(identifier)
+            bm25_rank = bm25_ranks.get(identifier)
+            similarity = 0.0
+            if dense_rank is not None:
+                distance_index = dense_ids.index(identifier)
+                similarity = 1.0 - float(distances[distance_index])
+            # Keep genuinely semantic matches and exact lexical matches, but
+            # reject chunks with neither useful semantic nor keyword evidence.
+            if similarity < 0.42 and bm25_score <= 0:
                 continue
-            # Use score magnitude: rank alone rewarded zero-overlap ties.
-            score = 0.68 * similarity + 0.32 * lexical[i]
+            rrf_score = (
+                (1.0 / (rrf_constant + dense_rank) if dense_rank else 0.0)
+                + (1.0 / (rrf_constant + bm25_rank) if bm25_rank else 0.0)
+            )
             ref = meta.get("source_ref")
             results.append({
                 "text": doc, "source_ref": ref,
-                "source_id": f'{meta.get("document_id", "document")}:{ref or i}',
+                "source_id": f'{meta.get("document_id", "document")}:{ref or identifier}',
                 "document_id": meta.get("document_id"), "source_name": meta.get("source_name"),
-                "chunk_index": meta.get("chunk_index", i), "pages": meta.get("pages"),
-                "semantic_score": round(similarity, 4), "lexical_score": round(lexical[i], 4),
-                "hybrid_score": round(score, 6),
+                "chunk_index": meta.get("chunk_index", 0), "pages": meta.get("pages"),
+                "semantic_score": round(similarity, 4),
+                "bm25_score": round(bm25_score, 6),
+                "semantic_rank": dense_rank, "bm25_rank": bm25_rank,
+                "hybrid_score": round(rrf_score, 8),
             })
-        results.sort(key=lambda item: item["hybrid_score"], reverse=True)
-        # A long section may create several chunks; return one best chunk per
-        # source section so top-k represents distinct evidence locations.
+        results.sort(
+            key=lambda item: (
+                item["hybrid_score"], item["bm25_score"], item["semantic_score"]
+            ),
+            reverse=True,
+        )
+        # Return one best chunk per source section so top-k represents
+        # distinct evidence locations rather than repeated adjacent chunks.
         unique, seen = [], set()
         for item in results:
-            # Drop weak tails when one source clearly dominates. Preserve
-            # strong semantic alternatives even without keyword overlap.
-            if item["hybrid_score"] < results[0]["hybrid_score"] * 0.65 and item["semantic_score"] < 0.5:
-                continue
             key = item["source_id"]
             if key in seen:
                 continue
@@ -134,7 +196,6 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         return {"results": unique, "fallback": False, "reason": None}
     except Exception as exc:
         return {"results": [], "fallback": True, "reason": f"retrieval_unavailable:{type(exc).__name__}"}
-
 
 def delete_document(document_id: str) -> None:
     """Remove a document's chunks after its review retrieval has completed."""
