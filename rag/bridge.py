@@ -13,6 +13,8 @@ def main():
             document_id=doc_id,
             source_name=request.get("source_name", "uploaded contract"),
         )
+        if output["indexed_chunks"] == 0:
+            output.update(fallback=True, reason="empty_document_index")
         for topic, query in request.get("queries", {}).items():
             result = retrieve(query, document_id=doc_id, top_k=6)
             output["topics"][topic] = result
