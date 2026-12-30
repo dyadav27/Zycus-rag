@@ -9,16 +9,9 @@ function pythonPath() {
     : path.join(process.cwd(), ".venv", "bin", "python");
 }
 
-function retrieveContract(sections, topics, sourceName = "uploaded contract") {
+function retrieveContract(sections, queries, sourceName = "uploaded contract") {
   const text = sections.map((section) => section.text).join("\n\n");
   const documentId = crypto.createHash("sha256").update(text).digest("hex").slice(0, 24);
-  const queries = Object.fromEntries(
-    Object.entries(topics).map(([id, topic]) => [
-      id,
-      [topic[0], topic[1]?.source || "", topic[1]?.rule || "", topic[1]?.impact || ""]
-        .filter(Boolean).join(" "),
-    ]),
-  );
   const payload = JSON.stringify({ document_id: documentId, source_name: sourceName, sections, queries });
   return new Promise((resolve) => {
     const child = execFile(
