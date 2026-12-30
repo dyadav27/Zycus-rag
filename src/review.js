@@ -155,7 +155,7 @@ async function review(text, model, pages = []) {
         await model(
           "Locate each topic. Copy a short exact quote from a single section or return empty string if absent.",
           {
-            clauses: clauses
+            clauses: rankedClauses
               .filter((c) => !c.pages.some((p) => p.uncertain))
               .map(({ text, ref }) => ({ text, ref })),
             names,
