@@ -61,7 +61,7 @@ const server = require("./server");
       await page.evaluate(() => {
         const saved = JSON.parse(localStorage.review);
         const finding = saved.findings.find((f) => f.id === "payment");
-        finding.quote = finding.quote.replace(/\\s+/g, "\\n");
+        finding.quote = finding.quote.replace(/\s+/g, "\n");
         localStorage.setItem("review", JSON.stringify(saved));
       });
       await page.reload();
@@ -73,7 +73,7 @@ const server = require("./server");
       const highlighted = await page.textContent("mark.source-match");
       assert.ok(highlighted, "formatted evidence should still be highlighted");
       assert.match(highlighted, /15 days/);
-      assert.doesNotMatch(highlighted, /\\n/);
+      assert.doesNotMatch(highlighted, /\n/);
       assert.match(await page.textContent("#diff del"), /15/);
       assert.match(await page.textContent("#diff ins"), /30/);
       assert.equal(await page.inputValue("#draft"), payment.edit);
