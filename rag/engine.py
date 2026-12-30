@@ -145,17 +145,19 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
             identifier: (corpus_docs[i], corpus_metas[i])
             for i, identifier in enumerate(corpus_ids)
         }
+        corpus_index = {identifier: i for i, identifier in enumerate(corpus_ids)}
+        dense_index = {identifier: i for i, identifier in enumerate(dense_ids)}
         # Reciprocal Rank Fusion avoids comparing incompatible BM25 and cosine
         # score scales. A small constant dampens rank differences near the top.
         rrf_constant = 60
         results = []
         for identifier, (doc, meta) in corpus_by_id.items():
-            bm25_score = bm25[corpus_ids.index(identifier)]
+            bm25_score = bm25[corpus_index[identifier]]
             dense_rank = dense_ranks.get(identifier)
             bm25_rank = bm25_ranks.get(identifier)
             similarity = 0.0
             if dense_rank is not None:
-                distance_index = dense_ids.index(identifier)
+                distance_index = dense_index[identifier]
                 similarity = 1.0 - float(distances[distance_index])
             # Keep genuinely semantic matches and exact lexical matches, but
             # reject chunks with neither useful semantic nor keyword evidence.
