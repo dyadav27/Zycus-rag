@@ -137,8 +137,17 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
   // Retrieval only prioritizes evidence for extraction; policy.js and validation
   // remain the authority for findings, compliance status and permitted edits.
   const ragQueries = Object.fromEntries(ids.map((id) => {
-    const policy = retrieve(id);
-    return [id, [topics[id][0], policy?.rule || "", policy?.impact || ""].filter(Boolean).join(" ")];
+    const phrases = {
+      payment: "invoice due settlement remittance payable net days",
+      cap: "maximum aggregate financial exposure limited to fees paid preceding months",
+      law: "laws governing agreement courts jurisdiction",
+      renewal: "automatic extension successive terms opt out notice",
+      termination: "end agreement without cause written notice",
+      damages: "indirect losses lost profits exclusion",
+      indemnity: "defend hold harmless third party claims",
+      data: "customer retains title and rights to information",
+    };
+    return [id, topics[id][0] + " " + phrases[id]];
   }));
   const rag = model && process.env.RAG_ENABLED !== "false"
     ? await retrieveContract(clauses, ragQueries, sourceName)
@@ -182,8 +191,11 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
       policy = retrieve(id),
       hits = locate(clauses, id);
     const q = extracted?.[id].quote;
-    const aiHits = q ? clauses.filter((c) => c.text.includes(q)) : [];
-    const all = [...new Set([...hits, ...aiHits])];
+    const aiHits = q?.trim() ? candidateClauses.filter((c) =>
+      retrievalOptions[id].includes(c.ref) &&
+      !c.pages.some((p) => p.uncertain) && c.text.includes(q)
+    ) : [];
+    const all = [...new Set([...hits, ...(aiHits.length === 1 ? aiHits : [])])];
     if (!policy && !all.length) continue;
     const original = all.map((c) => c.text).join("\n\n");
     const f = {
@@ -194,11 +206,13 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
       original,
       sourceMatches: all.map((c) => ({
         ref: c.ref,
+        sourceName,
+        offset: c.offset,
         text: c.text,
         pages: c.pages.map((p) => p.page),
       })),
       ref: all.map((c) => c.ref).join(", ") || "—",
-      ...(q ? { sourceQuote: q } : {}),
+      ...(aiHits.length === 1 ? { sourceQuote: q } : {}),
       ...(model?.analyse
         ? {
             live: true,
@@ -306,6 +320,8 @@ async function review(text, model, pages = [], sourceName = "uploaded contract")
       reason: rag.reason || null,
       topics: Object.fromEntries(ids.map((id) => [id, (rag.topics?.[id]?.results || []).slice(0, 3).map((item) => ({
         sourceRef: item.source_ref,
+        sourceName: item.source_name,
+        pages: item.pages,
         semanticScore: item.semantic_score,
         lexicalScore: item.lexical_score,
         hybridScore: item.hybrid_score,

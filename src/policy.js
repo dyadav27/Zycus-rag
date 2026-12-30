@@ -1,21 +1,13 @@
 const rules = require("../data/rules.json");
 const topics = {
-  data: [
-    "Data ownership",
-    /data ownership|data.{0,120}(?:own|property|belong)/is,
-    "High",
-  ],
-  indemnity: ["Indemnification", /indemn/i, "High"],
-  cap: ["Liability cap", /liability|fees.{0,50}preceding/i, "High"],
-  law: ["Governing law", /governed by|governing law|jurisdiction/i, "High"],
-  payment: ["Payment terms", /pay(?:ment|able|\s)|net\s*\d/i, "Moderate"],
-  termination: [
-    "Termination for convenience",
-    /terminat\w*.{0,50}convenience/is,
-    "Moderate",
-  ],
-  renewal: ["Auto-renewal", /renew/i, "Moderate"],
-  damages: ["Consequential damages", /consequential damages/i, "Unknown"],
+  data: ["Data ownership", /data ownership|(?:data|customer content|records|information).{0,100}\b(?:own\w*|property|belong\w*|title)\b|(?:owns?|ownership of|title to|rights in).{0,60}\b(?:data|records|customer content|information)\b/is, "High"],
+  indemnity: ["Indemnification", /indemn|hold.{0,40}harmless|defend.{0,60}(?:against|claims)/is, "High"],
+  cap: ["Liability cap", /(?:limit\w*|cap\w*|maximum|aggregate|total|unlimited).{0,35}\b(?:liability|exposure|responsibility)\b|(?:liability|exposure|amount recoverable|liable).{0,100}(?:exceed|limited to|capped|no more than|unlimited)|\bliability cap\b/is, "High"],
+  law: ["Governing law", /governed by|governing law|choice of law|exclusive jurisdiction|laws of .{0,55}(?:govern|apply)|construed in accordance with/is, "High"],
+  payment: ["Payment terms", /\b(?:payment terms|payable|pay\b(?!\s+(?:damages|a penalty))|net\s*\d|payment\s+(?:is|shall|due|must|within))|(?:invoice\w*|amounts due).{0,80}(?:due|settle|remit|paid|within)|(?:settle|remit|paid).{0,50}invoices?/is, "Moderate"],
+  termination: ["Termination for convenience", /(?:terminat\w*|cancel|end this agreement).{0,80}(?:convenience|without cause|at will|without (?:giving )?reason)/is, "Moderate"],
+  renewal: ["Auto-renewal", /\brenew\w*|auto[- ]?renew|automatically (?:extend|continue)|rolls? over/is, "Moderate"],
+  damages: ["Consequential damages", /(?:consequential|indirect|special)\s+damages|lost profits|loss of profits/i, "Unknown"],
 };
 function retrieve(id) {
   return rules[id] ?? null;
@@ -127,6 +119,8 @@ function assess(id, s, policy) {
   const start = s.lastIndexOf(".", m.index) + 1,
     end = s.indexOf(".", m.index);
   const q = s.slice(start, end < 0 ? undefined : end + 1).trim();
+  if (id === "payment" && !topics.payment[1].test(q) && !/^(?:within|net)\s/i.test(q))
+    return unclear("The deadline may relate to another obligation.");
   const gap = id === "renewal" && !/without penalty|penalty-free/i.test(s);
   const reason =
     n +

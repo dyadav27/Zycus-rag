@@ -10,7 +10,14 @@ DB_PATH = Path(os.getenv("RAG_DB_PATH", ".rag/chroma"))
 COLLECTION = os.getenv("RAG_COLLECTION", "contract_chunks")
 
 def _tokens(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    stop = {"the", "of", "in", "a", "an", "to", "and", "is", "by", "for", "on",
+            "this", "agreement", "shall", "what", "are", "under", "with", "s"}
+    aliases = {"invoices": "invoice", "payments": "payment", "payable": "payment",
+               "paid": "payment", "pay": "payment", "exposure": "liability",
+               "maximum": "cap", "ceiling": "cap", "limited": "cap",
+               "renewing": "renewal", "renew": "renewal", "terminate": "termination",
+               "indemnify": "indemnification", "owned": "ownership", "laws": "law"}
+    return [aliases.get(t, t) for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in stop]
 
 @lru_cache(maxsize=1)
 def _collection():
@@ -81,26 +88,43 @@ def retrieve(query: str, *, document_id: str | None = None, top_k: int = 5) -> d
         where = {"document_id": document_id} if document_id else None
         count = collection.count()
         if count == 0: return {"results": [], "fallback": True, "reason": "empty_index"}
-        response = collection.query(query_texts=[query], n_results=min(max(top_k * 4, 12), count), where=where, include=["documents", "metadatas", "distances"])
+        # Uploads are bounded at 60k characters / 250 sections. Score the full
+        # upload so keyword hits cannot be lost to a vector-only prefilter.
+        limit = 512 if document_id else max(top_k * 4, 12)
+        response = collection.query(query_texts=[query], n_results=min(limit, count),
+                                    where=where, include=["documents", "metadatas", "distances"])
         docs = (response.get("documents") or [[]])[0]
         metas = (response.get("metadatas") or [[]])[0]
         distances = (response.get("distances") or [[]])[0]
         if not docs: return {"results": [], "fallback": False, "reason": "no_matches"}
         lexical = _lexical_scores(query, docs)
-        semantic_order = sorted(range(len(docs)), key=lambda i: distances[i])
-        lexical_order = sorted(range(len(docs)), key=lambda i: lexical[i], reverse=True)
-        sem_rank = {idx: pos + 1 for pos, idx in enumerate(semantic_order)}
-        lex_rank = {idx: pos + 1 for pos, idx in enumerate(lexical_order)}
         results = []
         for i, doc in enumerate(docs):
             meta = metas[i]
-            results.append({"text": doc, "source_ref": meta.get("source_ref"), "source_id": f'{meta.get("document_id", "document")}:{meta.get("source_ref", meta.get("chunk_index", i))}', "document_id": meta.get("document_id"), "source_name": meta.get("source_name"), "chunk_index": meta.get("chunk_index", i), "pages": meta.get("pages"), "semantic_score": round(1 - float(distances[i]), 4), "lexical_score": round(lexical[i], 4), "hybrid_score": round(1 / (60 + sem_rank[i]) + 1 / (60 + lex_rank[i]), 6)})
+            similarity = 1 - float(distances[i])
+            if similarity < 0.42 and (similarity < 0.22 or lexical[i] < 0.15):
+                continue
+            # Use score magnitude: rank alone rewarded zero-overlap ties.
+            score = 0.68 * similarity + 0.32 * lexical[i]
+            ref = meta.get("source_ref")
+            results.append({
+                "text": doc, "source_ref": ref,
+                "source_id": f'{meta.get("document_id", "document")}:{ref or i}',
+                "document_id": meta.get("document_id"), "source_name": meta.get("source_name"),
+                "chunk_index": meta.get("chunk_index", i), "pages": meta.get("pages"),
+                "semantic_score": round(similarity, 4), "lexical_score": round(lexical[i], 4),
+                "hybrid_score": round(score, 6),
+            })
         results.sort(key=lambda item: item["hybrid_score"], reverse=True)
         # A long section may create several chunks; return one best chunk per
         # source section so top-k represents distinct evidence locations.
         unique, seen = [], set()
         for item in results:
-            key = item.get("source_ref") or item["source_id"]
+            # Drop weak tails when one source clearly dominates. Preserve
+            # strong semantic alternatives even without keyword overlap.
+            if item["hybrid_score"] < results[0]["hybrid_score"] * 0.65 and item["semantic_score"] < 0.5:
+                continue
+            key = item["source_id"]
             if key in seen:
                 continue
             seen.add(key)

@@ -66,6 +66,26 @@ class RetrievalUnitTests(unittest.TestCase):
         )
         self.assertGreater(scores[1], scores[0])
 
+    def test_hybrid_reranks_and_rejects_weak_neighbours(self):
+        collection = FakeCollection()
+        with patch("rag.engine._collection", return_value=collection):
+            index_sections([
+                {"ref": "insurance", "text": "Carry public liability insurance."},
+                {"ref": "limit", "text": "Maximum exposure limited to fees."},
+                {"ref": "other", "text": "Maintain records."},
+            ], document_id="contract")
+            query = collection.query
+
+            def ranked(**kwargs):
+                result = query(**kwargs)
+                result["distances"] = [[0.49, 0.51, 0.95]]
+                return result
+
+            with patch.object(collection, "query", ranked):
+                hits = retrieve("liability cap fees", document_id="contract")["results"]
+                self.assertEqual(hits[0]["source_ref"], "limit")
+                self.assertNotIn("other", [hit["source_ref"] for hit in hits])
+
     def test_empty_query_is_safe_without_vector_dependencies(self):
         result = retrieve("   ")
         self.assertEqual(result["results"], [])

@@ -41,7 +41,7 @@ The model does not directly decide what enters the draft. Application code resol
 | Web app | Node.js, HTML, CSS, browser JavaScript |
 | Document parsing | Mammoth (DOCX), pdf-parse (PDF), UTF-8 text |
 | AI | Groq primary; optional Google Gemini fallback |
-| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, lexical + semantic rank fusion |
+| Vector retrieval | ChromaDB persistent local collection, ONNX MiniLM embeddings, weighted lexical and semantic scores |
 | Validation | Python worker and independent rule/scope checks |
 | OCR | Optional Tesseract; optional PaddleOCR path |
 | Review state | Browser localStorage |
@@ -111,7 +111,7 @@ The review pipeline now uses **ChromaDB as its vector database**:
 1. The uploaded contract is parsed into source-addressable sections (the same section references used by the review UI).
 2. Each section is chunked with bounded overlap and indexed in a local persistent ChromaDB collection.
 3. Chroma's built-in ONNX MiniLM embedding function creates and queries dense vectors locally; no hosted embedding API or PyTorch model is required.
-4. For each playbook topic, the app retrieves the most relevant sections from ChromaDB and combines semantic rank with lexical query coverage using reciprocal-rank fusion.
+4. For each playbook topic, the app scores up to 512 document-scoped chunks using 68% cosine similarity and 32% normalized keyword coverage and frequency. It filters weak matches and keeps the highest-scoring chunk per section. These weights and thresholds are heuristics.
 5. Retrieved source references prioritize evidence supplied to the extraction model. Existing deterministic topic matching, policy assessment, quote verification and Python redline validation remain authoritative. Vector similarity never marks a clause compliant or non-compliant.
 6. The document's Chroma records are deleted after retrieval. If ChromaDB or its embedding model is unavailable, the existing review flow continues and reports the RAG fallback reason.
 
@@ -246,3 +246,23 @@ These are recorded results from the documented verification run, not a claim tha
 ---
 
 **AI assists the review. People own the decision.**
+
+
+### Full agreement regression test
+
+Install the Node dependencies with `npm ci` and the Python dependencies with
+`python -m pip install -r requirements-fixtures.txt -r requirements-rag.txt`.
+Use Chrome and an activated Python environment, or set `PYTHON_BIN` to the interpreter.
+Run `node upload-smoke.js` with RAG enabled.
+
+The test builds temporary DOCX, two-page PDF and TXT versions of the complete
+sample agreement. It uploads each in Chrome using Local rules only, verifies
+eight source references and exact text offsets, and checks the payment highlight
+and redline. A separate pass runs the actual Chroma bridge with a stubbed
+extraction response and checks all eight topic shortlists. No provider key is
+needed. The first run may download MiniLM. DOCX and TXT use one logical page.
+Only PDF supplies physical page numbers.
+
+Run `node --test`, `python -m unittest discover -s tests` and
+`python -m unittest discover -s test` for the remaining suites.
+Set `TEST_OCR=1` with Tesseract installed for the OCR fixtures.

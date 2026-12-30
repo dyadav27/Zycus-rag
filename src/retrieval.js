@@ -1,21 +1,11 @@
 const { topics } = require("./policy");
-const synonyms = {
-  data: /ownership of (?:information|records)|customer content|data rights/i,
-  indemnity: /hold harmless|defend against/i,
-  cap: /aggregate exposure|limit of responsibility/i,
-  law: /choice of law|forum selection|venue|laws of/i,
-  payment: /invoic|remittance|amounts due/i,
-  renewal: /extension of term|roll.?over|automatically extend/i,
-  termination: /without cause|at will|discretionary termination/i,
-  damages: /indirect damages|lost profits|special damages/i,
-};
 function rank(clauses, id) {
   return clauses
-    .flatMap((c, index) => {
-      const hit = topics[id][1].exec(c.text) || synonyms[id].exec(c.text);
+    .flatMap((c) => {
+      const hit = topics[id][1].exec(c.text);
       if (!hit) return [];
       const score =
-        (topics[id][1].test(c.text) ? 5 : 2) +
+        5 +
         (hit.index < 80 ? 3 : 0) +
         Number(/\d+\s+days|months/i.test(c.text));
       const start = c.text.length <= 580 ? 0 : Math.max(0, hit.index - 170);
@@ -25,10 +15,6 @@ function rank(clauses, id) {
           ref: c.ref,
           score,
           text,
-          context:
-            text.length < 65
-              ? clauses[index + 1]?.text.slice(0, 130)
-              : undefined,
         },
       ];
     })
@@ -47,7 +33,7 @@ function candidates(input, ids) {
       else if (!previous)
         selected.set(c.ref, {
           ref: c.ref,
-          text: c.text + (c.context ? "\nContext: " + c.context : ""),
+          text: c.text,
         });
     }
   }

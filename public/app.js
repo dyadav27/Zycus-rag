@@ -36,13 +36,17 @@ function intake() {
 <article><label class="drop"><strong>↑ &nbsp; Choose a contract or drop it here</strong><p>Searchable PDF, DOCX or UTF-8 TXT · 3 MB maximum</p><input type=file accept=".docx,.pdf,.txt"></label>
 <div class="fields"><label>Contract name<input id="name"></label><label>Vendor name<input id="vendor"></label></div>
 <label>Company playbook<select><option>Zycus standard · 7 rules</option></select></label>
-<label>Analysis provider<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}</option>${config.openai ? '<option value="openai">OpenAI</option>' : ""}</select></label>
+<label>Analysis provider<select id="provider"><option value="groq" ${ai ? "" : "disabled"}>${config.groqAvailable ? "GroqCloud · " + esc(config.model) : config.gemini ? "Gemini · Groq unavailable" : "Live AI unavailable"}</option>${config.openai ? '<option value="openai">OpenAI</option>' : ""}<option value="demo">Local rules only</option></select></label>
 <p id="privacy"></p><p id="error" role="alert"></p>
 ${button("Start contract review", "analyse", "primary")} ${r ? button("Resume review", "1") : ""}
 </article></section>`;
   const update = () => {
     const provider = $("#provider");
     $("#mode").textContent = provider.selectedOptions[0].textContent;
+    if (provider.value === "demo") {
+      $("#privacy").textContent = "Local rules only. No AI or vector retrieval. Review all suggested changes before use.";
+      return;
+    }
     $("#privacy").textContent =
       (provider.value === "openai"
         ? "Selected contract passages are sent to OpenAI for analysis."
@@ -329,7 +333,7 @@ function workspace(a) {
 <article><div class="flex"><h2>${esc(f.ref)} &nbsp; ${f.title}</h2>${tag(f.status)}</div>
 <label>SOURCE EVIDENCE · ${esc((f.pages || []).map((p) => "p. " + p.page + " " + p.method).filter((v, i, all) => all.indexOf(v) === i).join(", "))}</label>
 <div class="source-match-list">${(f.sourceMatches?.length ? f.sourceMatches : [{ ref: f.ref, text: f.original, pages: (f.pages || []).map((p) => p.page) }]).map((match, i) => {
-  const quote = f.sourceQuote || f.evidence || f.quote || "";
+  const quote = f.evidence || f.quote || f.sourceQuote || "";
   const sourceText = String(match.text || "");
   const at = quote ? sourceText.indexOf(quote) : -1;
   const shown = at >= 0
